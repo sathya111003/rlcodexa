@@ -1,14 +1,17 @@
-const mongoose = require('mongoose');
+const { DataTypes } = require('sequelize');
+const sequelize = require('../config/db');
 
-const studentModuleSchema = new mongoose.Schema({
-  studentId: { type: String, required: true },
-  moduleId: { type: String, required: true },
-  assignedBy: { type: String, default: '' }, // trainerId who assigned
-  assignedAt: { type: Date, default: Date.now },
-  status: { type: String, enum: ['assigned', 'in-progress', 'completed'], default: 'assigned' }
+const StudentModule = sequelize.define('StudentModule', {
+  id:         { type: DataTypes.INTEGER,    primaryKey: true, autoIncrement: true },
+  studentId:  { type: DataTypes.STRING(20), allowNull: false },
+  moduleId:   { type: DataTypes.STRING(20), allowNull: false },
+  assignedBy: { type: DataTypes.STRING(20), defaultValue: '' },
+  assignedAt: { type: DataTypes.DATE,       defaultValue: DataTypes.NOW },
+  status:     { type: DataTypes.ENUM('assigned','in-progress','completed'), defaultValue: 'assigned' }
+}, {
+  tableName:  'student_modules',
+  timestamps: false,
+  indexes:    [{ unique: true, fields: ['studentId', 'moduleId'] }]
 });
 
-// Compound index to prevent duplicate assignments
-studentModuleSchema.index({ studentId: 1, moduleId: 1 }, { unique: true });
-
-module.exports = mongoose.model('StudentModule', studentModuleSchema, 'studentModules');
+module.exports = StudentModule;

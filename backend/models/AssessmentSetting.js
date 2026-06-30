@@ -1,14 +1,15 @@
-const mongoose = require('mongoose');
+const { DataTypes } = require('sequelize');
+const sequelize = require('../config/db');
 
-const assessmentSettingSchema = new mongoose.Schema({
-  assessmentId: { type: String, required: true, unique: true },
-  shuffleQuestions: { type: Boolean, default: false },
-  showResults: { type: Boolean, default: true },
-  allowTabSwitch: { type: Boolean, default: false },
-  maxAttempts: { type: Number, default: 1 },
-  passingScore: { type: Number, default: 40 }, // percentage
-  autoSubmit: { type: Boolean, default: true }, // auto submit on time expiry
-  createdAt: { type: Date, default: Date.now }
-});
+const AssessmentSetting = sequelize.define('AssessmentSetting', {
+  assessmentId:      { type: DataTypes.STRING(20),  primaryKey: true },
+  shuffleQuestions:  { type: DataTypes.BOOLEAN,     defaultValue: false },
+  showResults:       { type: DataTypes.BOOLEAN,     defaultValue: true },
+  allowTabSwitch:    { type: DataTypes.BOOLEAN,     defaultValue: false },
+  maxAttempts:       { type: DataTypes.INTEGER,     defaultValue: 1 },
+  passingScore:      { type: DataTypes.INTEGER,     defaultValue: 40 },
+  autoSubmit:        { type: DataTypes.BOOLEAN,     defaultValue: true },
+  createdAt:         { type: DataTypes.DATE,        defaultValue: DataTypes.NOW }
+}, { tableName: 'assessment_settings', timestamps: false });
 
-module.exports = mongoose.model('AssessmentSetting', assessmentSettingSchema, 'assessmentSettings');
+module.exports = AssessmentSetting;

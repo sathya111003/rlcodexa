@@ -1,18 +1,19 @@
-const mongoose = require('mongoose');
+const { DataTypes } = require('sequelize');
+const sequelize = require('../config/db');
 
-const assessmentSchema = new mongoose.Schema({
-  assessmentId: { type: String, required: true, unique: true },
-  title: { type: String, required: true },
-  type: { type: String, enum: ['Quiz', 'Coding', 'Mixed'], required: true },
-  duration: { type: Number, default: 30 }, // in minutes
-  totalMarks: { type: Number, default: 100 },
-  moduleId: { type: String, default: '' },
-  collegeId: { type: String, default: '' },
-  departmentId: { type: String, default: '' },
-  batchId: { type: String, default: '' },
-  createdBy: { type: String, required: true }, // trainerId
-  status: { type: String, enum: ['active', 'inactive', 'draft'], default: 'active' },
-  createdAt: { type: Date, default: Date.now }
-});
+const Assessment = sequelize.define('Assessment', {
+  assessmentId: { type: DataTypes.STRING(20),  primaryKey: true },
+  title:        { type: DataTypes.STRING(200), allowNull: false },
+  type:         { type: DataTypes.ENUM('Quiz','Coding','Mixed'), allowNull: false },
+  duration:     { type: DataTypes.INTEGER,     defaultValue: 30 },
+  totalMarks:   { type: DataTypes.INTEGER,     defaultValue: 100 },
+  moduleId:     { type: DataTypes.STRING(20),  defaultValue: '' },
+  collegeId:    { type: DataTypes.STRING(20),  defaultValue: '' },
+  departmentId: { type: DataTypes.STRING(20),  defaultValue: '' },
+  batchId:      { type: DataTypes.STRING(50),  defaultValue: '' },
+  createdBy:    { type: DataTypes.STRING(20),  allowNull: false },
+  status:       { type: DataTypes.ENUM('active','inactive','draft'), defaultValue: 'active' },
+  createdAt:    { type: DataTypes.DATE,        defaultValue: DataTypes.NOW }
+}, { tableName: 'assessments', timestamps: false });
 
-module.exports = mongoose.model('Assessment', assessmentSchema, 'assessments');
+module.exports = Assessment;

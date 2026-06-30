@@ -1,32 +1,32 @@
-const mongoose = require('mongoose');
+const { DataTypes } = require('sequelize');
+const sequelize = require('../config/db');
 
-// Login History Schema
-const loginHistorySchema = new mongoose.Schema({
-  userId: { type: String, required: true },
-  loginTime: { type: Date, default: Date.now },
-  pointsAwarded: { type: Number, default: 0 }
-});
+// ── Login History ────────────────────────────────────────────
+const LoginHistory = sequelize.define('LoginHistory', {
+  id:            { type: DataTypes.INTEGER, primaryKey: true, autoIncrement: true },
+  userId:        { type: DataTypes.STRING(20), allowNull: false },
+  loginTime:     { type: DataTypes.DATE,       defaultValue: DataTypes.NOW },
+  pointsAwarded: { type: DataTypes.INTEGER,    defaultValue: 0 }
+}, { tableName: 'login_history', timestamps: false });
 
-// Activity Logs Schema
-const activityLogSchema = new mongoose.Schema({
-  userId: { type: String, required: true },
-  role: { type: String },
-  action: { type: String, required: true },
-  details: { type: String },
-  timestamp: { type: Date, default: Date.now }
-});
+// ── Activity Log ─────────────────────────────────────────────
+const ActivityLog = sequelize.define('ActivityLog', {
+  id:        { type: DataTypes.INTEGER,     primaryKey: true, autoIncrement: true },
+  userId:    { type: DataTypes.STRING(20),  allowNull: false },
+  role:      { type: DataTypes.STRING(20),  allowNull: true },
+  action:    { type: DataTypes.STRING(50),  allowNull: false },
+  details:   { type: DataTypes.TEXT,        allowNull: true },
+  timestamp: { type: DataTypes.DATE,        defaultValue: DataTypes.NOW }
+}, { tableName: 'activity_logs', timestamps: false });
 
-// Security Violations Schema
-const securityViolationSchema = new mongoose.Schema({
-  studentId: { type: String, required: true },
-  assessmentId: { type: String },
-  type: { type: String, required: true }, // e.g. "Tab Switch"
-  count: { type: Number, default: 1 },
-  createdAt: { type: Date, default: Date.now }
-});
+// ── Security Violation ───────────────────────────────────────
+const SecurityViolation = sequelize.define('SecurityViolation', {
+  id:           { type: DataTypes.INTEGER,    primaryKey: true, autoIncrement: true },
+  studentId:    { type: DataTypes.STRING(20), allowNull: false },
+  assessmentId: { type: DataTypes.STRING(20), allowNull: true },
+  type:         { type: DataTypes.STRING(50), allowNull: false },
+  count:        { type: DataTypes.INTEGER,    defaultValue: 1 },
+  createdAt:    { type: DataTypes.DATE,       defaultValue: DataTypes.NOW }
+}, { tableName: 'security_violations', timestamps: false });
 
-module.exports = {
-  LoginHistory: mongoose.model('LoginHistory', loginHistorySchema, 'loginHistory'),
-  ActivityLog: mongoose.model('ActivityLog', activityLogSchema, 'activityLogs'),
-  SecurityViolation: mongoose.model('SecurityViolation', securityViolationSchema, 'securityViolations')
-};
+module.exports = { LoginHistory, ActivityLog, SecurityViolation };

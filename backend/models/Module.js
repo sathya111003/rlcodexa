@@ -1,16 +1,17 @@
-const mongoose = require('mongoose');
+const { DataTypes } = require('sequelize');
+const sequelize = require('../config/db');
 
-const moduleSchema = new mongoose.Schema({
-  moduleId: { type: String, required: true, unique: true },
-  moduleName: { type: String, required: true },
-  description: { type: String, default: '' },
-  departmentId: { type: String, default: '' },
-  collegeId: { type: String, default: '' },
-  semesterId: { type: String, default: '' },
-  totalTopics: { type: Number, default: 0 },
-  createdBy: { type: String, default: '' }, // trainerId
-  status: { type: String, enum: ['active', 'inactive'], default: 'active' },
-  createdAt: { type: Date, default: Date.now }
-});
+const Module = sequelize.define('Module', {
+  moduleId:     { type: DataTypes.STRING(20),  primaryKey: true },
+  moduleName:   { type: DataTypes.STRING(150), allowNull: false },
+  description:  { type: DataTypes.TEXT,        defaultValue: '' },
+  departmentId: { type: DataTypes.STRING(20),  defaultValue: '' },
+  collegeId:    { type: DataTypes.STRING(20),  defaultValue: '' },
+  semesterId:   { type: DataTypes.STRING(50),  defaultValue: '' },
+  totalTopics:  { type: DataTypes.INTEGER,     defaultValue: 0 },
+  createdBy:    { type: DataTypes.STRING(20),  defaultValue: '' },
+  status:       { type: DataTypes.ENUM('active','inactive'), defaultValue: 'active' },
+  createdAt:    { type: DataTypes.DATE,        defaultValue: DataTypes.NOW }
+}, { tableName: 'modules', timestamps: false });
 
-module.exports = mongoose.model('Module', moduleSchema, 'modules');
+module.exports = Module;

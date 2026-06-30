@@ -1,15 +1,16 @@
-const mongoose = require('mongoose');
+const { DataTypes } = require('sequelize');
+const sequelize = require('../config/db');
 
-const semesterSchema = new mongoose.Schema({
-  semesterId: { type: String, required: true, unique: true },
-  semesterNumber: { type: Number, required: true }, // e.g. 1, 2, 3...
-  semesterName: { type: String, required: true }, // e.g. "Semester 6"
-  batchId: { type: String, required: true },
-  collegeId: { type: String, required: true },
-  startDate: { type: Date },
-  endDate: { type: Date },
-  status: { type: String, enum: ['active', 'inactive', 'completed'], default: 'active' },
-  createdAt: { type: Date, default: Date.now }
-});
+const Semester = sequelize.define('Semester', {
+  semesterId:     { type: DataTypes.STRING(60),  primaryKey: true },
+  semesterNumber: { type: DataTypes.INTEGER,     allowNull: false },
+  semesterName:   { type: DataTypes.STRING(50),  allowNull: false },
+  batchId:        { type: DataTypes.STRING(60),  allowNull: false },
+  collegeId:      { type: DataTypes.STRING(20),  allowNull: false },
+  startDate:      { type: DataTypes.DATEONLY,    allowNull: true },
+  endDate:        { type: DataTypes.DATEONLY,    allowNull: true },
+  status:         { type: DataTypes.ENUM('active','inactive','completed'), defaultValue: 'active' },
+  createdAt:      { type: DataTypes.DATE,        defaultValue: DataTypes.NOW }
+}, { tableName: 'semesters', timestamps: false });
 
-module.exports = mongoose.model('Semester', semesterSchema, 'semesters');
+module.exports = Semester;

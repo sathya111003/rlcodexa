@@ -1,18 +1,21 @@
-const mongoose = require('mongoose');
+const { DataTypes } = require('sequelize');
+const sequelize = require('../config/db');
 
-const evaluationSchema = new mongoose.Schema({
-  evaluationId: { type: String, required: true, unique: true },
-  studentId: { type: String, required: true },
-  assessmentId: { type: String, required: true },
-  quizMarks: { type: Number, default: 0 },
-  codingMarks: { type: Number, default: 0 },
-  totalMarks: { type: Number, default: 0 },
-  maxMarks: { type: Number, default: 100 },
-  remarks: { type: String, default: '' },
-  evaluatedBy: { type: String, default: 'system' }, // trainerId or 'system' for auto
-  evaluatedAt: { type: Date, default: Date.now }
+const Evaluation = sequelize.define('Evaluation', {
+  evaluationId: { type: DataTypes.STRING(20),  primaryKey: true },
+  studentId:    { type: DataTypes.STRING(20),  allowNull: false },
+  assessmentId: { type: DataTypes.STRING(20),  allowNull: false },
+  quizMarks:    { type: DataTypes.FLOAT,       defaultValue: 0 },
+  codingMarks:  { type: DataTypes.FLOAT,       defaultValue: 0 },
+  totalMarks:   { type: DataTypes.FLOAT,       defaultValue: 0 },
+  maxMarks:     { type: DataTypes.FLOAT,       defaultValue: 100 },
+  remarks:      { type: DataTypes.TEXT,        defaultValue: '' },
+  evaluatedBy:  { type: DataTypes.STRING(30),  defaultValue: 'system' },
+  evaluatedAt:  { type: DataTypes.DATE,        defaultValue: DataTypes.NOW }
+}, {
+  tableName:  'evaluations',
+  timestamps: false,
+  indexes:    [{ unique: true, fields: ['studentId', 'assessmentId'] }]
 });
 
-evaluationSchema.index({ studentId: 1, assessmentId: 1 }, { unique: true });
-
-module.exports = mongoose.model('Evaluation', evaluationSchema, 'evaluations');
+module.exports = Evaluation;

@@ -1,16 +1,19 @@
-const mongoose = require('mongoose');
+const { DataTypes } = require('sequelize');
+const sequelize = require('../config/db');
 
-const assessmentSessionSchema = new mongoose.Schema({
-  sessionId: { type: String, required: true, unique: true },
-  studentId: { type: String, required: true },
-  assessmentId: { type: String, required: true },
-  startTime: { type: Date, default: Date.now },
-  endTime: { type: Date },
-  status: { type: String, enum: ['started', 'submitted', 'expired', 'abandoned'], default: 'started' },
-  tabSwitchCount: { type: Number, default: 0 },
-  ipAddress: { type: String, default: '' }
+const AssessmentSession = sequelize.define('AssessmentSession', {
+  sessionId:      { type: DataTypes.STRING(20), primaryKey: true },
+  studentId:      { type: DataTypes.STRING(20), allowNull: false },
+  assessmentId:   { type: DataTypes.STRING(20), allowNull: false },
+  startTime:      { type: DataTypes.DATE,       defaultValue: DataTypes.NOW },
+  endTime:        { type: DataTypes.DATE,       allowNull: true },
+  status:         { type: DataTypes.ENUM('started','submitted','expired','abandoned'), defaultValue: 'started' },
+  tabSwitchCount: { type: DataTypes.INTEGER,    defaultValue: 0 },
+  ipAddress:      { type: DataTypes.STRING(50), defaultValue: '' }
+}, {
+  tableName:  'assessment_sessions',
+  timestamps: false,
+  indexes:    [{ fields: ['studentId', 'assessmentId'] }]
 });
 
-assessmentSessionSchema.index({ studentId: 1, assessmentId: 1 });
-
-module.exports = mongoose.model('AssessmentSession', assessmentSessionSchema, 'assessmentSessions');
+module.exports = AssessmentSession;

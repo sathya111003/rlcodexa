@@ -1,11 +1,13 @@
-const mongoose = require('mongoose');
+const { DataTypes } = require('sequelize');
+const sequelize = require('../config/db');
 
-const studentAttendanceSchema = new mongoose.Schema({
-  studentId: { type: String, required: true },
-  assessmentId: { type: String, required: true },
-  date: { type: Date, default: Date.now },
-  status: { type: String, enum: ['present', 'absent'], default: 'present' },
-  loginTime: { type: Date, default: Date.now }
-});
+const StudentAttendance = sequelize.define('StudentAttendance', {
+  id:           { type: DataTypes.INTEGER,    primaryKey: true, autoIncrement: true },
+  studentId:    { type: DataTypes.STRING(20), allowNull: false },
+  assessmentId: { type: DataTypes.STRING(20), allowNull: false },
+  date:         { type: DataTypes.DATE,       defaultValue: DataTypes.NOW },
+  status:       { type: DataTypes.ENUM('present','absent'), defaultValue: 'present' },
+  loginTime:    { type: DataTypes.DATE,       defaultValue: DataTypes.NOW }
+}, { tableName: 'student_attendance', timestamps: false });
 
-module.exports = mongoose.model('StudentAttendance', studentAttendanceSchema, 'studentAttendance');
+module.exports = StudentAttendance;

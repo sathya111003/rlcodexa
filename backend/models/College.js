@@ -1,11 +1,12 @@
-const mongoose = require('mongoose');
+const { DataTypes } = require('sequelize');
+const sequelize = require('../config/db');
 
-const collegeSchema = new mongoose.Schema({
-  collegeId: { type: String, required: true, unique: true },
-  collegeName: { type: String, required: true },
-  location: { type: String, required: true },
-  status: { type: String, enum: ['active', 'inactive'], default: 'active' },
-  createdAt: { type: Date, default: Date.now }
-});
+const College = sequelize.define('College', {
+  collegeId:   { type: DataTypes.STRING(20),  primaryKey: true },
+  collegeName: { type: DataTypes.STRING(150), allowNull: false },
+  location:    { type: DataTypes.STRING(100), allowNull: false },
+  status:      { type: DataTypes.ENUM('active','inactive'), defaultValue: 'active' },
+  createdAt:   { type: DataTypes.DATE,        defaultValue: DataTypes.NOW }
+}, { tableName: 'colleges', timestamps: false });
 
-module.exports = mongoose.model('College', collegeSchema, 'colleges');
+module.exports = College;

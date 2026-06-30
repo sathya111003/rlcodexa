@@ -1,101 +1,67 @@
 const express = require('express');
-const router = express.Router();
-const User = require('../models/User');
+const router  = express.Router();
+const User              = require('../models/User');
 const { StudentProfile } = require('../models/Profile');
-const Assessment = require('../models/Assessment');
+const Assessment        = require('../models/Assessment');
 const { QuizQuestion, CodingQuestion } = require('../models/Question');
 const { QuizSubmission, CodingSubmission } = require('../models/Submission');
 const { SecurityViolation, ActivityLog } = require('../models/Log');
 const { Performance, Certificate, Notification, Leaderboard } = require('../models/Metric');
-const StudentModule = require('../models/StudentModule');
-const StudentProgress = require('../models/StudentProgress');
+const StudentModule     = require('../models/StudentModule');
+const StudentProgress   = require('../models/StudentProgress');
 const StudentAttendance = require('../models/StudentAttendance');
 const AssessmentSession = require('../models/AssessmentSession');
-const AssessmentResult = require('../models/AssessmentResult');
-const QuestionAttempt = require('../models/QuestionAttempt');
-const Evaluation = require('../models/Evaluation');
-const Module = require('../models/Module');
+const AssessmentResult  = require('../models/AssessmentResult');
+const QuestionAttempt   = require('../models/QuestionAttempt');
+const Evaluation        = require('../models/Evaluation');
+const Module            = require('../models/Module');
 
 const calculateLevel = (points) => {
-  if (points < 50) return "Novice";
+  if (points < 50)  return "Novice";
   if (points < 100) return "Apprentice";
   if (points < 180) return "Specialist";
   if (points < 250) return "Expert";
   return "AI Architect";
 };
 
-// ============================================================
-//  LEADERBOARD
-// ============================================================
-
-// @route   GET /api/student/leaderboard
+// ── LEADERBOARD ───────────────────────────────────────────────
 router.get('/leaderboard', async (req, res) => {
   try {
-    const profiles = await StudentProfile.find().sort({ points: -1 });
+    const profiles = await StudentProfile.findAll({ order: [['points','DESC']] });
     const formattedLeaderboard = [];
-    
     let rank = 1;
     for (let p of profiles) {
-      const user = await User.findOne({ userId: p.userId });
+      const user = await User.findOne({ where: { userId: p.userId } });
       if (user && user.status === 'active' && user.password !== 'waiting_registration') {
-        formattedLeaderboard.push({
-          studentId: p.studentId,
-          name: user.name,
-          department: p.department,
-          points: p.points,
-          level: p.level,
-          rank: rank++
-        });
+        formattedLeaderboard.push({ studentId: p.studentId, name: user.name, department: p.department,
+          points: p.points, level: p.level, rank: rank++ });
       }
     }
-    
     res.json(formattedLeaderboard);
-  } catch (error) {
-    res.status(500).json({ success: false, message: "Error fetching leaderboard." });
-  }
+  } catch { res.status(500).json({ success: false, message: "Error fetching leaderboard." }); }
 });
 
-// ============================================================
-//  ASSIGNED MODULES
-// ============================================================
-
-// @route   GET /api/student/modules
-// @desc    Get modules assigned to this student
+// ── ASSIGNED MODULES ──────────────────────────────────────────
 router.get('/modules', async (req, res) => {
   const { studentId } = req.query;
   try {
-    if (!studentId) {
+    if (!studentId)
       return res.status(400).json({ success: false, message: "Student ID is required." });
-    }
-
-    const assignments = await StudentModule.find({ studentId });
+    const assignments = await StudentModule.findAll({ where: { studentId } });
     const modulesData = [];
-
     for (let a of assignments) {
-      const mod = await Module.findOne({ moduleId: a.moduleId });
-      const progress = await StudentProgress.findOne({ studentId, moduleId: a.moduleId });
-      
-      // Count assessments linked to this module
-      const assessmentCount = await Assessment.countDocuments({ moduleId: a.moduleId, status: 'active' });
-      
-      // Check completed results for this module
-      const results = await AssessmentResult.find({ studentId, moduleId: a.moduleId });
-
-      modulesData.push({
-        moduleId: a.moduleId,
-        moduleName: mod ? mod.moduleName : 'Unknown',
-        description: mod ? mod.description : '',
-        status: a.status,
-        assignedAt: a.assignedAt,
+      const mod             = await Module.findOne({ where: { moduleId: a.moduleId } });
+      const progress        = await StudentProgress.findOne({ where: { studentId, moduleId: a.moduleId } });
+      const assessmentCount = await Assessment.count({ where: { moduleId: a.moduleId, status: 'active' } });
+      const results         = await AssessmentResult.findAll({ where: { studentId, moduleId: a.moduleId } });
+      modulesData.push({ moduleId: a.moduleId, moduleName: mod ? mod.moduleName : 'Unknown',
+        description: mod ? mod.description : '', status: a.status, assignedAt: a.assignedAt,
         totalTopics: mod ? mod.totalTopics : 0,
         completedTopics: progress ? progress.completedTopics : 0,
         progressPercentage: progress ? progress.progressPercentage : 0,
-        assessmentCount,
-        completedAssessments: results.length,
-        passedAssessments: results.filter(r => r.status === 'pass').length
-      });
+        assessmentCount, completedAssessments: results.length,
+        passedAssessments: results.filter(r => r.status === 'pass').length });
     }
-
     res.json(modulesData);
   } catch (error) {
     console.error("Student modules error:", error);
@@ -103,48 +69,29 @@ router.get('/modules', async (req, res) => {
   }
 });
 
-// ============================================================
-//  ASSESSMENTS
-// ============================================================
-
-// @route   GET /api/student/assessments
+// ── ASSESSMENTS ───────────────────────────────────────────────
 router.get('/assessments', async (req, res) => {
   const { studentId } = req.query;
   try {
-    const assessments = await Assessment.find({ status: 'active' });
+    const assessments = await Assessment.findAll({ where: { status: 'active' } });
     const assessmentsWithStatus = [];
-
     for (let ass of assessments) {
-      let completed = false;
-      let score = 0;
-
+      let completed = false, score = 0;
       if (ass.type === 'Quiz') {
-        const sub = await QuizSubmission.findOne({ studentId, assessmentId: ass.assessmentId });
+        const sub = await QuizSubmission.findOne({ where: { studentId, assessmentId: ass.assessmentId } });
         if (sub) { completed = true; score = sub.score; }
       } else {
-        const cq = await CodingQuestion.findOne({ assessmentId: ass.assessmentId });
+        const cq = await CodingQuestion.findOne({ where: { assessmentId: ass.assessmentId } });
         if (cq) {
-          const sub = await CodingSubmission.findOne({ studentId, codingQuestionId: cq.codingQuestionId });
+          const sub = await CodingSubmission.findOne({ where: { studentId, codingQuestionId: cq.codingQuestionId } });
           if (sub) { completed = true; score = sub.score; }
         }
       }
-
-      // Get module name
-      const mod = ass.moduleId ? await Module.findOne({ moduleId: ass.moduleId }) : null;
-
-      assessmentsWithStatus.push({
-        assessmentId: ass.assessmentId,
-        title: ass.title,
-        type: ass.type,
-        duration: ass.duration,
-        totalMarks: ass.totalMarks,
-        moduleId: ass.moduleId,
-        moduleName: mod ? mod.moduleName : 'General',
-        completed,
-        score
-      });
+      const mod = ass.moduleId ? await Module.findOne({ where: { moduleId: ass.moduleId } }) : null;
+      assessmentsWithStatus.push({ assessmentId: ass.assessmentId, title: ass.title, type: ass.type,
+        duration: ass.duration, totalMarks: ass.totalMarks, moduleId: ass.moduleId,
+        moduleName: mod ? mod.moduleName : 'General', completed, score });
     }
-
     res.json(assessmentsWithStatus);
   } catch (error) {
     console.error(error);
@@ -152,45 +99,21 @@ router.get('/assessments', async (req, res) => {
   }
 });
 
-// ============================================================
-//  ASSESSMENT SESSION & ATTENDANCE
-// ============================================================
-
-// @route   POST /api/student/session/start
-// @desc    Start an assessment session (auto-records attendance)
+// ── SESSION ───────────────────────────────────────────────────
 router.post('/session/start', async (req, res) => {
   const { studentId, assessmentId } = req.body;
   try {
-    // Check if session already exists
-    const existingSession = await AssessmentSession.findOne({ studentId, assessmentId, status: 'started' });
-    if (existingSession) {
-      return res.json({ success: true, session: existingSession, message: "Session already active." });
-    }
+    const existingSession = await AssessmentSession.findOne({ where: { studentId, assessmentId, status: 'started' } });
+    if (existingSession) return res.json({ success: true, session: existingSession, message: "Session already active." });
 
     const sessionId = 'SES' + Math.floor(1000 + Math.random() * 9000);
-    const session = await AssessmentSession.create({
-      sessionId, studentId, assessmentId,
-      startTime: new Date(),
-      status: 'started'
-    });
+    const session   = await AssessmentSession.create({ sessionId, studentId, assessmentId, startTime: new Date(), status: 'started' });
+    await StudentAttendance.create({ studentId, assessmentId, date: new Date(), status: 'present', loginTime: new Date() });
 
-    // Auto-record attendance
-    await StudentAttendance.create({
-      studentId, assessmentId,
-      date: new Date(),
-      status: 'present',
-      loginTime: new Date()
-    });
-
-    // Log activity
-    const profile = await StudentProfile.findOne({ studentId });
-    const user = profile ? await User.findOne({ userId: profile.userId }) : null;
-    await ActivityLog.create({
-      userId: user ? user.userId : studentId,
-      role: 'student',
-      action: 'SESSION_START',
-      details: `Started assessment session: ${assessmentId}`
-    });
+    const profile = await StudentProfile.findOne({ where: { studentId } });
+    const user    = profile ? await User.findOne({ where: { userId: profile.userId } }) : null;
+    await ActivityLog.create({ userId: user ? user.userId : studentId, role: 'student',
+      action: 'SESSION_START', details: `Started assessment session: ${assessmentId}` });
 
     res.json({ success: true, session });
   } catch (error) {
@@ -199,158 +122,92 @@ router.post('/session/start', async (req, res) => {
   }
 });
 
-// @route   POST /api/student/session/end
 router.post('/session/end', async (req, res) => {
   const { sessionId, studentId, assessmentId } = req.body;
   try {
-    const filter = sessionId ? { sessionId } : { studentId, assessmentId, status: 'started' };
-    const session = await AssessmentSession.findOneAndUpdate(
-      filter,
-      { endTime: new Date(), status: 'submitted' },
-      { new: true }
-    );
+    const where = sessionId ? { sessionId } : { studentId, assessmentId, status: 'started' };
+    await AssessmentSession.update({ endTime: new Date(), status: 'submitted' }, { where });
+    const session = await AssessmentSession.findOne({ where: sessionId ? { sessionId } : { studentId, assessmentId } });
     res.json({ success: true, session });
-  } catch (error) {
-    res.status(500).json({ success: false, message: "Error ending session." });
-  }
+  } catch { res.status(500).json({ success: false, message: "Error ending session." }); }
 });
 
-// ============================================================
-//  QUESTIONS
-// ============================================================
-
-// @route   GET /api/student/questions/quiz/:assessmentId
+// ── QUESTIONS ─────────────────────────────────────────────────
 router.get('/questions/quiz/:assessmentId', async (req, res) => {
   try {
-    const questions = await QuizQuestion.find({ assessmentId: req.params.assessmentId }).sort({ questionNo: 1 });
+    const questions = await QuizQuestion.findAll({ where: { assessmentId: req.params.assessmentId }, order: [['questionNo','ASC']] });
     res.json(questions);
-  } catch (error) {
-    res.status(500).json({ success: false, message: "Error retrieving questions." });
-  }
+  } catch { res.status(500).json({ success: false, message: "Error retrieving questions." }); }
 });
 
-// @route   GET /api/student/questions/coding
 router.get('/questions/coding', async (req, res) => {
   try {
-    const { assessmentId } = req.query;
-    const filter = assessmentId ? { assessmentId } : {};
-    const codingQs = await CodingQuestion.find(filter);
+    const where = req.query.assessmentId ? { assessmentId: req.query.assessmentId } : {};
+    const codingQs = await CodingQuestion.findAll({ where });
     res.json(codingQs);
-  } catch (error) {
-    res.status(500).json({ success: false, message: "Error retrieving coding questions." });
-  }
+  } catch { res.status(500).json({ success: false, message: "Error retrieving coding questions." }); }
 });
 
-// ============================================================
-//  QUESTION ATTEMPTS
-// ============================================================
-
-// @route   POST /api/student/attempts
+// ── QUESTION ATTEMPTS ─────────────────────────────────────────
 router.post('/attempts', async (req, res) => {
   const { studentId, questionId, questionType, assessmentId, selectedAnswer, codeSubmitted, isCorrect, marksObtained, timeTaken } = req.body;
   try {
-    const attempt = await QuestionAttempt.create({
-      studentId, questionId,
-      questionType: questionType || 'quiz',
-      assessmentId: assessmentId || '',
-      selectedAnswer: selectedAnswer || '',
-      codeSubmitted: codeSubmitted || '',
-      isCorrect: isCorrect || false,
-      marksObtained: Number(marksObtained) || 0,
-      timeTaken: Number(timeTaken) || 0
-    });
+    const attempt = await QuestionAttempt.create({ studentId, questionId, questionType: questionType || 'quiz',
+      assessmentId: assessmentId || '', selectedAnswer: selectedAnswer || '', codeSubmitted: codeSubmitted || '',
+      isCorrect: isCorrect || false, marksObtained: Number(marksObtained) || 0, timeTaken: Number(timeTaken) || 0 });
     res.json({ success: true, attempt });
-  } catch (error) {
-    res.status(500).json({ success: false, message: "Error recording attempt." });
-  }
+  } catch { res.status(500).json({ success: false, message: "Error recording attempt." }); }
 });
 
-// ============================================================
-//  SUBMISSIONS
-// ============================================================
-
-// @route   POST /api/student/submissions/quiz
+// ── QUIZ SUBMISSION ───────────────────────────────────────────
 router.post('/submissions/quiz', async (req, res) => {
   const { studentId, assessmentId, score } = req.body;
   try {
-    const existingSub = await QuizSubmission.findOne({ studentId, assessmentId });
-    if (existingSub) {
-      return res.status(400).json({ success: false, message: "Quiz already submitted." });
-    }
+    const existingSub = await QuizSubmission.findOne({ where: { studentId, assessmentId } });
+    if (existingSub) return res.status(400).json({ success: false, message: "Quiz already submitted." });
 
-    const sub = await QuizSubmission.create({ studentId, assessmentId, score });
+    const sub     = await QuizSubmission.create({ studentId, assessmentId, score });
+    const profile = await StudentProfile.findOne({ where: { studentId } });
 
-    const profile = await StudentProfile.findOne({ studentId });
     if (profile) {
       const addedPoints = Math.round(score * 0.5);
-      profile.points += addedPoints;
+      profile.points               += addedPoints;
       profile.completedAssessments += 1;
-      profile.level = calculateLevel(profile.points);
+      profile.level                 = calculateLevel(profile.points);
       await profile.save();
 
       if (profile.points > 140) {
-        const certExists = await Certificate.findOne({ studentId });
+        const certExists = await Certificate.findOne({ where: { studentId } });
         if (!certExists) {
-          await Certificate.create({
-            certificateId: 'CERT' + Math.floor(100 + Math.random() * 900),
-            studentId,
-            certificateName: "Assessment Completion",
-            status: "issued"
-          });
+          await Certificate.create({ certificateId: 'CERT' + Math.floor(100 + Math.random() * 900),
+            studentId, certificateName: "Assessment Completion", status: "issued" });
         }
       }
 
-      await Performance.findOneAndUpdate(
-        { studentId },
-        { $inc: { quizzesCompleted: 1 }, $set: { averageScore: score, level: profile.level } },
-        { upsert: true }
-      );
-      
-      await Leaderboard.findOneAndUpdate(
-        { studentId },
-        { $set: { points: profile.points, updatedAt: new Date() } },
-        { upsert: true }
-      );
+      const perf = await Performance.findOne({ where: { studentId } });
+      if (perf) { perf.quizzesCompleted += 1; perf.averageScore = score; perf.level = profile.level; await perf.save(); }
+      else       { await Performance.create({ studentId, quizzesCompleted: 1, averageScore: score, level: profile.level }); }
 
-      // Auto-generate evaluation & result
-      const assessment = await Assessment.findOne({ assessmentId });
+      await Leaderboard.upsert({ studentId, points: profile.points, updatedAt: new Date() });
+
+      const assessment   = await Assessment.findOne({ where: { assessmentId } });
       const evaluationId = 'EVL' + Math.floor(1000 + Math.random() * 9000);
-      await Evaluation.findOneAndUpdate(
-        { studentId, assessmentId },
-        { evaluationId, quizMarks: score, totalMarks: score, maxMarks: 100, evaluatedBy: 'system', evaluatedAt: new Date() },
-        { upsert: true }
-      );
+      await Evaluation.upsert({ evaluationId, studentId, assessmentId, quizMarks: score, totalMarks: score, maxMarks: 100, evaluatedBy: 'system', evaluatedAt: new Date() });
 
       const percentage = score;
-      const grade = percentage >= 90 ? 'A' : percentage >= 75 ? 'B' : percentage >= 60 ? 'C' : percentage >= 40 ? 'D' : 'F';
-      const resultId = 'RES' + Math.floor(1000 + Math.random() * 9000);
-      await AssessmentResult.findOneAndUpdate(
-        { studentId, assessmentId },
-        { resultId, moduleId: assessment ? assessment.moduleId : '', totalScore: score, maxScore: 100, percentage, grade, status: percentage >= 40 ? 'pass' : 'fail', generatedAt: new Date() },
-        { upsert: true }
-      );
+      const grade      = percentage >= 90 ? 'A' : percentage >= 75 ? 'B' : percentage >= 60 ? 'C' : percentage >= 40 ? 'D' : 'F';
+      const resultId   = 'RES' + Math.floor(1000 + Math.random() * 9000);
+      await AssessmentResult.upsert({ resultId, studentId, assessmentId, moduleId: assessment ? assessment.moduleId : '',
+        totalScore: score, maxScore: 100, percentage, grade, status: percentage >= 40 ? 'pass' : 'fail', generatedAt: new Date() });
 
-      // Update module progress
-      if (assessment && assessment.moduleId) {
-        await StudentModule.findOneAndUpdate(
-          { studentId, moduleId: assessment.moduleId },
-          { status: 'in-progress' }
-        );
-      }
+      if (assessment && assessment.moduleId)
+        await StudentModule.update({ status: 'in-progress' }, { where: { studentId, moduleId: assessment.moduleId } });
 
-      // End session
-      await AssessmentSession.findOneAndUpdate(
-        { studentId, assessmentId, status: 'started' },
-        { endTime: new Date(), status: 'submitted' }
-      );
+      await AssessmentSession.update({ endTime: new Date(), status: 'submitted' }, { where: { studentId, assessmentId, status: 'started' } });
 
-      const user = await User.findOne({ userId: profile.userId });
-      await ActivityLog.create({
-        userId: user ? user.userId : studentId,
-        role: 'student',
-        action: 'QUIZ_SUBMIT',
-        details: `Quiz completed. Scored: ${score}%`
-      });
+      const user = await User.findOne({ where: { userId: profile.userId } });
+      await ActivityLog.create({ userId: user ? user.userId : studentId, role: 'student',
+        action: 'QUIZ_SUBMIT', details: `Quiz completed. Scored: ${score}%` });
     }
 
     res.json({ success: true, submission: sub, points: profile ? profile.points : 0, level: profile ? profile.level : "Beginner" });
@@ -360,174 +217,105 @@ router.post('/submissions/quiz', async (req, res) => {
   }
 });
 
-// @route   POST /api/student/submissions/coding
+// ── CODING SUBMISSION ─────────────────────────────────────────
 router.post('/submissions/coding', async (req, res) => {
   const { studentId, codingQuestionId, language, code, passedTestCases, totalTestCases } = req.body;
   try {
-    const score = Math.round((passedTestCases / totalTestCases) * 100);
-
-    const sub = await CodingSubmission.create({
-      studentId, codingQuestionId, language, code,
-      passedTestCases, totalTestCases, score
-    });
-
-    const profile = await StudentProfile.findOne({ studentId });
+    const score   = Math.round((passedTestCases / totalTestCases) * 100);
+    const sub     = await CodingSubmission.create({ studentId, codingQuestionId, language, code, passedTestCases, totalTestCases, score });
+    const profile = await StudentProfile.findOne({ where: { studentId } });
     let isCertIssued = false;
 
     if (profile) {
       const addedPoints = Math.round(score * 1.5);
-      profile.points += addedPoints;
+      profile.points               += addedPoints;
       profile.completedAssessments += 1;
-      profile.level = calculateLevel(profile.points);
+      profile.level                 = calculateLevel(profile.points);
       await profile.save();
 
       if (profile.points > 140) {
-        const certExists = await Certificate.findOne({ studentId });
+        const certExists = await Certificate.findOne({ where: { studentId } });
         if (!certExists) {
-          await Certificate.create({
-            certificateId: 'CERT' + Math.floor(100 + Math.random() * 900),
-            studentId,
-            certificateName: "Assessment Completion",
-            status: "issued"
-          });
+          await Certificate.create({ certificateId: 'CERT' + Math.floor(100 + Math.random() * 900),
+            studentId, certificateName: "Assessment Completion", status: "issued" });
           isCertIssued = true;
         }
       }
 
-      await Performance.findOneAndUpdate(
-        { studentId },
-        { $inc: { codingCompleted: 1 }, $set: { averageScore: score, level: profile.level } },
-        { upsert: true }
-      );
+      const perf = await Performance.findOne({ where: { studentId } });
+      if (perf) { perf.codingCompleted += 1; perf.averageScore = score; perf.level = profile.level; await perf.save(); }
+      else       { await Performance.create({ studentId, codingCompleted: 1, averageScore: score, level: profile.level }); }
 
-      await Leaderboard.findOneAndUpdate(
-        { studentId },
-        { $set: { points: profile.points, updatedAt: new Date() } },
-        { upsert: true }
-      );
+      await Leaderboard.upsert({ studentId, points: profile.points, updatedAt: new Date() });
 
-      // Find linked assessment for result generation
-      const codingQ = await CodingQuestion.findOne({ codingQuestionId });
+      const codingQ = await CodingQuestion.findOne({ where: { codingQuestionId } });
       if (codingQ && codingQ.assessmentId) {
-        const assessment = await Assessment.findOne({ assessmentId: codingQ.assessmentId });
+        const assessment   = await Assessment.findOne({ where: { assessmentId: codingQ.assessmentId } });
         const evaluationId = 'EVL' + Math.floor(1000 + Math.random() * 9000);
-        await Evaluation.findOneAndUpdate(
-          { studentId, assessmentId: codingQ.assessmentId },
-          { evaluationId, codingMarks: score, totalMarks: score, maxMarks: 100, evaluatedBy: 'system', evaluatedAt: new Date() },
-          { upsert: true }
-        );
+        await Evaluation.upsert({ evaluationId, studentId, assessmentId: codingQ.assessmentId,
+          codingMarks: score, totalMarks: score, maxMarks: 100, evaluatedBy: 'system', evaluatedAt: new Date() });
 
-        const grade = score >= 90 ? 'A' : score >= 75 ? 'B' : score >= 60 ? 'C' : score >= 40 ? 'D' : 'F';
+        const grade    = score >= 90 ? 'A' : score >= 75 ? 'B' : score >= 60 ? 'C' : score >= 40 ? 'D' : 'F';
         const resultId = 'RES' + Math.floor(1000 + Math.random() * 9000);
-        await AssessmentResult.findOneAndUpdate(
-          { studentId, assessmentId: codingQ.assessmentId },
-          { resultId, moduleId: assessment ? assessment.moduleId : '', totalScore: score, maxScore: 100, percentage: score, grade, status: score >= 40 ? 'pass' : 'fail', generatedAt: new Date() },
-          { upsert: true }
-        );
+        await AssessmentResult.upsert({ resultId, studentId, assessmentId: codingQ.assessmentId,
+          moduleId: assessment ? assessment.moduleId : '', totalScore: score, maxScore: 100,
+          percentage: score, grade, status: score >= 40 ? 'pass' : 'fail', generatedAt: new Date() });
 
-        if (assessment && assessment.moduleId) {
-          await StudentModule.findOneAndUpdate(
-            { studentId, moduleId: assessment.moduleId },
-            { status: 'in-progress' }
-          );
-        }
+        if (assessment && assessment.moduleId)
+          await StudentModule.update({ status: 'in-progress' }, { where: { studentId, moduleId: assessment.moduleId } });
 
-        await AssessmentSession.findOneAndUpdate(
-          { studentId, assessmentId: codingQ.assessmentId, status: 'started' },
-          { endTime: new Date(), status: 'submitted' }
-        );
+        await AssessmentSession.update({ endTime: new Date(), status: 'submitted' }, { where: { studentId, assessmentId: codingQ.assessmentId, status: 'started' } });
       }
 
-      const user = await User.findOne({ userId: profile.userId });
-      await ActivityLog.create({
-        userId: user ? user.userId : studentId,
-        role: 'student',
-        action: 'CODING_SUBMIT',
-        details: `Coding sandbox submitted. Test cases passed: ${passedTestCases}/${totalTestCases}`
-      });
+      const user = await User.findOne({ where: { userId: profile.userId } });
+      await ActivityLog.create({ userId: user ? user.userId : studentId, role: 'student',
+        action: 'CODING_SUBMIT', details: `Coding sandbox submitted. Test cases passed: ${passedTestCases}/${totalTestCases}` });
     }
 
-    res.json({
-      success: true, submission: sub,
-      points: profile ? profile.points : 0,
-      level: profile ? profile.level : "Beginner",
-      weeklyCertIssued: isCertIssued
-    });
+    res.json({ success: true, submission: sub, points: profile ? profile.points : 0,
+      level: profile ? profile.level : "Beginner", weeklyCertIssued: isCertIssued });
   } catch (error) {
     console.error(error);
     res.status(500).json({ success: false, message: "Error submitting code compilation." });
   }
 });
 
-// ============================================================
-//  RESULTS
-// ============================================================
-
-// @route   GET /api/student/results/:studentId
+// ── RESULTS ───────────────────────────────────────────────────
 router.get('/results/:studentId', async (req, res) => {
   try {
-    const results = await AssessmentResult.find({ studentId: req.params.studentId }).sort({ generatedAt: -1 });
+    const results  = await AssessmentResult.findAll({ where: { studentId: req.params.studentId }, order: [['generatedAt','DESC']] });
     const enriched = [];
-
     for (let r of results) {
-      const assessment = await Assessment.findOne({ assessmentId: r.assessmentId });
-      const mod = r.moduleId ? await Module.findOne({ moduleId: r.moduleId }) : null;
-
-      enriched.push({
-        ...r.toObject(),
-        assessmentTitle: assessment ? assessment.title : 'Unknown',
-        assessmentType: assessment ? assessment.type : 'Unknown',
-        moduleName: mod ? mod.moduleName : 'General'
-      });
+      const assessment = await Assessment.findOne({ where: { assessmentId: r.assessmentId } });
+      const mod        = r.moduleId ? await Module.findOne({ where: { moduleId: r.moduleId } }) : null;
+      enriched.push({ ...r.toJSON(), assessmentTitle: assessment ? assessment.title : 'Unknown',
+        assessmentType: assessment ? assessment.type : 'Unknown', moduleName: mod ? mod.moduleName : 'General' });
     }
     res.json(enriched);
-  } catch (error) {
-    res.status(500).json({ success: false, message: "Error fetching results." });
-  }
+  } catch { res.status(500).json({ success: false, message: "Error fetching results." }); }
 });
 
-// ============================================================
-//  INFRACTIONS & CERTIFICATES
-// ============================================================
-
-// @route   POST /api/student/infractions
+// ── INFRACTIONS & CERTIFICATES ────────────────────────────────
 router.post('/infractions', async (req, res) => {
   const { studentId, assessmentId, type, desc } = req.body;
   try {
-    const violation = await SecurityViolation.create({
-      studentId, assessmentId: assessmentId || "", type, count: 1
-    });
+    const violation = await SecurityViolation.create({ studentId, assessmentId: assessmentId || "", type, count: 1 });
+    await AssessmentSession.increment('tabSwitchCount', { where: { studentId, assessmentId, status: 'started' } });
 
-    // Update session tab switch count
-    await AssessmentSession.findOneAndUpdate(
-      { studentId, assessmentId, status: 'started' },
-      { $inc: { tabSwitchCount: 1 } }
-    );
-
-    const profile = await StudentProfile.findOne({ studentId });
-    const user = profile ? await User.findOne({ userId: profile.userId }) : null;
-
-    await ActivityLog.create({
-      userId: user ? user.userId : studentId,
-      role: 'student',
-      action: 'INFRACTION',
-      details: `Security Violation: ${type} - ${desc}`
-    });
+    const profile = await StudentProfile.findOne({ where: { studentId } });
+    const user    = profile ? await User.findOne({ where: { userId: profile.userId } }) : null;
+    await ActivityLog.create({ userId: user ? user.userId : studentId, role: 'student',
+      action: 'INFRACTION', details: `Security Violation: ${type} - ${desc}` });
 
     res.json({ success: true, violation });
-  } catch (error) {
-    res.status(500).json({ success: false, message: "Error logging security violation." });
-  }
+  } catch { res.status(500).json({ success: false, message: "Error logging security violation." }); }
 });
 
-// @route   GET /api/student/certificates/:studentId
 router.get('/certificates/:studentId', async (req, res) => {
   try {
-    const certs = await Certificate.find({ studentId: req.params.studentId });
+    const certs = await Certificate.findAll({ where: { studentId: req.params.studentId } });
     res.json(certs);
-  } catch (error) {
-    res.status(500).json({ success: false, message: "Error retrieving certificates." });
-  }
+  } catch { res.status(500).json({ success: false, message: "Error retrieving certificates." }); }
 });
 
 module.exports = router;

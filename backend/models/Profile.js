@@ -1,59 +1,71 @@
-const mongoose = require('mongoose');
+const { DataTypes } = require('sequelize');
+const sequelize = require('../config/db');
 
-// Student Profile Schema
-const studentProfileSchema = new mongoose.Schema({
-  studentId: { type: String, required: true, unique: true },
-  userId: { type: String, required: true },
-  registerNo: { type: String, required: true },
-  department: { type: String, required: true },
-  departmentId: { type: String, default: '' },
-  year: { type: String, required: true },
-  semester: { type: String, required: true },
-  semesterId: { type: String, default: '' },
-  college: { type: String, required: true },
-  collegeId: { type: String, default: '' },
-  batchId: { type: String, default: '' },
-  sectionId: { type: String, default: '' },
-  profileImage: { type: String, default: "" },
-  level: { type: String, default: "Beginner" },
-  points: { type: Number, default: 0 },
-  completedAssessments: { type: Number, default: 0 },
-  createdAt: { type: Date, default: Date.now }
-});
-
-// Trainer Profile Schema
-const trainerProfileSchema = new mongoose.Schema({
-  trainerId: { type: String, required: true, unique: true },
-  userId: { type: String, required: true },
-  college: { type: String, required: true },
-  collegeId: { type: String, default: '' },
-  department: { type: String, default: '' },
-  departmentId: { type: String, default: '' },
-  specialization: [{ type: String }],
-  experience: { type: Number, default: 0 },
-  status: { type: String, default: "active" }
-});
-
-// HOD Profile Schema
-const hodProfileSchema = new mongoose.Schema({
-  hodId: { type: String, required: true, unique: true },
-  userId: { type: String, required: true },
-  department: { type: String, required: true },
-  departmentId: { type: String, default: '' },
-  college: { type: String, required: true },
-  collegeId: { type: String, default: '' }
-});
-
-// Admin Profile Schema
-const adminProfileSchema = new mongoose.Schema({
-  adminId: { type: String, required: true, unique: true },
-  userId: { type: String, required: true },
-  permissions: [{ type: String }]
-});
-
-module.exports = {
-  StudentProfile: mongoose.model('StudentProfile', studentProfileSchema, 'studentProfiles'),
-  TrainerProfile: mongoose.model('TrainerProfile', trainerProfileSchema, 'trainerProfiles'),
-  HodProfile: mongoose.model('HodProfile', hodProfileSchema, 'hodProfiles'),
-  AdminProfile: mongoose.model('AdminProfile', adminProfileSchema, 'adminProfiles')
+// Helper: parse JSON array from TEXT column
+const jsonGetter = (val) => {
+  try { return val ? JSON.parse(val) : []; } catch { return []; }
 };
+const jsonSetter = (val) => JSON.stringify(Array.isArray(val) ? val : []);
+
+// ── Student Profile ───────────────────────────────────────────
+const StudentProfile = sequelize.define('StudentProfile', {
+  studentId:            { type: DataTypes.STRING(20),  primaryKey: true },
+  userId:               { type: DataTypes.STRING(20),  allowNull: false },
+  registerNo:           { type: DataTypes.STRING(30),  allowNull: false },
+  department:           { type: DataTypes.STRING(100), allowNull: false },
+  departmentId:         { type: DataTypes.STRING(20),  defaultValue: '' },
+  year:                 { type: DataTypes.STRING(10),  allowNull: false },
+  semester:             { type: DataTypes.STRING(10),  allowNull: false },
+  semesterId:           { type: DataTypes.STRING(30),  defaultValue: '' },
+  college:              { type: DataTypes.STRING(150), allowNull: false },
+  collegeId:            { type: DataTypes.STRING(20),  defaultValue: '' },
+  batchId:              { type: DataTypes.STRING(50),  defaultValue: '' },
+  sectionId:            { type: DataTypes.STRING(50),  defaultValue: '' },
+  profileImage:         { type: DataTypes.TEXT,        defaultValue: '' },
+  level:                { type: DataTypes.STRING(30),  defaultValue: 'Beginner' },
+  points:               { type: DataTypes.INTEGER,     defaultValue: 0 },
+  completedAssessments: { type: DataTypes.INTEGER,     defaultValue: 0 },
+  createdAt:            { type: DataTypes.DATE,        defaultValue: DataTypes.NOW }
+}, { tableName: 'student_profiles', timestamps: false });
+
+// ── Trainer Profile ───────────────────────────────────────────
+const TrainerProfile = sequelize.define('TrainerProfile', {
+  trainerId:      { type: DataTypes.STRING(20), primaryKey: true },
+  userId:         { type: DataTypes.STRING(20), allowNull: false },
+  college:        { type: DataTypes.STRING(150), allowNull: false },
+  collegeId:      { type: DataTypes.STRING(20),  defaultValue: '' },
+  department:     { type: DataTypes.STRING(100), defaultValue: '' },
+  departmentId:   { type: DataTypes.STRING(20),  defaultValue: '' },
+  specialization: {
+    type: DataTypes.TEXT,
+    defaultValue: '[]',
+    get() { return jsonGetter(this.getDataValue('specialization')); },
+    set(val) { this.setDataValue('specialization', jsonSetter(val)); }
+  },
+  experience: { type: DataTypes.INTEGER,     defaultValue: 0 },
+  status:     { type: DataTypes.STRING(20),  defaultValue: 'active' }
+}, { tableName: 'trainer_profiles', timestamps: false });
+
+// ── HOD Profile ───────────────────────────────────────────────
+const HodProfile = sequelize.define('HodProfile', {
+  hodId:        { type: DataTypes.STRING(20),  primaryKey: true },
+  userId:       { type: DataTypes.STRING(20),  allowNull: false },
+  department:   { type: DataTypes.STRING(100), allowNull: false },
+  departmentId: { type: DataTypes.STRING(20),  defaultValue: '' },
+  college:      { type: DataTypes.STRING(150), allowNull: false },
+  collegeId:    { type: DataTypes.STRING(20),  defaultValue: '' }
+}, { tableName: 'hod_profiles', timestamps: false });
+
+// ── Admin Profile ─────────────────────────────────────────────
+const AdminProfile = sequelize.define('AdminProfile', {
+  adminId: { type: DataTypes.STRING(20), primaryKey: true },
+  userId:  { type: DataTypes.STRING(20), allowNull: false },
+  permissions: {
+    type: DataTypes.TEXT,
+    defaultValue: '[]',
+    get() { return jsonGetter(this.getDataValue('permissions')); },
+    set(val) { this.setDataValue('permissions', jsonSetter(val)); }
+  }
+}, { tableName: 'admin_profiles', timestamps: false });
+
+module.exports = { StudentProfile, TrainerProfile, HodProfile, AdminProfile };

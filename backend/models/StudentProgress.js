@@ -1,14 +1,18 @@
-const mongoose = require('mongoose');
+const { DataTypes } = require('sequelize');
+const sequelize = require('../config/db');
 
-const studentProgressSchema = new mongoose.Schema({
-  studentId: { type: String, required: true },
-  moduleId: { type: String, required: true },
-  completedTopics: { type: Number, default: 0 },
-  totalTopics: { type: Number, default: 0 },
-  progressPercentage: { type: Number, default: 0 },
-  lastUpdated: { type: Date, default: Date.now }
+const StudentProgress = sequelize.define('StudentProgress', {
+  id:                 { type: DataTypes.INTEGER,  primaryKey: true, autoIncrement: true },
+  studentId:          { type: DataTypes.STRING(20), allowNull: false },
+  moduleId:           { type: DataTypes.STRING(20), allowNull: false },
+  completedTopics:    { type: DataTypes.INTEGER,    defaultValue: 0 },
+  totalTopics:        { type: DataTypes.INTEGER,    defaultValue: 0 },
+  progressPercentage: { type: DataTypes.FLOAT,      defaultValue: 0 },
+  lastUpdated:        { type: DataTypes.DATE,       defaultValue: DataTypes.NOW }
+}, {
+  tableName:  'student_progress',
+  timestamps: false,
+  indexes:    [{ unique: true, fields: ['studentId', 'moduleId'] }]
 });
 
-studentProgressSchema.index({ studentId: 1, moduleId: 1 }, { unique: true });
-
-module.exports = mongoose.model('StudentProgress', studentProgressSchema, 'studentProgress');
+module.exports = StudentProgress;

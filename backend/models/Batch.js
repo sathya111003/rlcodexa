@@ -1,13 +1,14 @@
-const mongoose = require('mongoose');
+const { DataTypes } = require('sequelize');
+const sequelize = require('../config/db');
 
-const batchSchema = new mongoose.Schema({
-  batchId: { type: String, required: true, unique: true },
-  batchName: { type: String, required: true },
-  departmentId: { type: String, required: true },
-  collegeId: { type: String, required: true },
-  academicYear: { type: String, required: true }, // e.g. "2023-2027"
-  status: { type: String, enum: ['active', 'inactive'], default: 'active' },
-  createdAt: { type: Date, default: Date.now }
-});
+const Batch = sequelize.define('Batch', {
+  batchId:      { type: DataTypes.STRING(60),  primaryKey: true },
+  batchName:    { type: DataTypes.STRING(150), allowNull: false },
+  departmentId: { type: DataTypes.STRING(20),  allowNull: false },
+  collegeId:    { type: DataTypes.STRING(20),  allowNull: false },
+  academicYear: { type: DataTypes.STRING(20),  allowNull: false },
+  status:       { type: DataTypes.ENUM('active','inactive'), defaultValue: 'active' },
+  createdAt:    { type: DataTypes.DATE,        defaultValue: DataTypes.NOW }
+}, { tableName: 'batches', timestamps: false });
 
-module.exports = mongoose.model('Batch', batchSchema, 'batches');
+module.exports = Batch;

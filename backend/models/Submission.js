@@ -1,26 +1,39 @@
-const mongoose = require('mongoose');
+const { DataTypes } = require('sequelize');
+const sequelize = require('../config/db');
 
-// Quiz Submissions Schema
-const quizSubmissionSchema = new mongoose.Schema({
-  studentId: { type: String, required: true },
-  assessmentId: { type: String, required: true },
-  score: { type: Number, required: true },
-  submittedAt: { type: Date, default: Date.now }
+// ── Quiz Submission ───────────────────────────────────────────
+const QuizSubmission = sequelize.define('QuizSubmission', {
+  id:           { type: DataTypes.INTEGER, primaryKey: true, autoIncrement: true },
+  studentId:    { type: DataTypes.STRING(20), allowNull: false },
+  assessmentId: { type: DataTypes.STRING(20), allowNull: false },
+  score:        { type: DataTypes.FLOAT, allowNull: false },
+  submittedAt:  { type: DataTypes.DATE, defaultValue: DataTypes.NOW }
+}, {
+  tableName: 'quiz_submissions',
+  timestamps: false
 });
 
-// Coding Submissions Schema
-const codingSubmissionSchema = new mongoose.Schema({
-  studentId: { type: String, required: true },
-  codingQuestionId: { type: String, required: true },
-  language: { type: String, required: true },
-  code: { type: String, default: "" },
-  passedTestCases: { type: Number, default: 0 },
-  totalTestCases: { type: Number, default: 0 },
-  score: { type: Number, required: true },
-  submittedAt: { type: Date, default: Date.now }
+// ── Coding Submission ─────────────────────────────────────────
+const CodingSubmission = sequelize.define('CodingSubmission', {
+  id:               { type: DataTypes.INTEGER, primaryKey: true, autoIncrement: true },
+  studentId:        { type: DataTypes.STRING(20), allowNull: false },
+  codingQuestionId: { type: DataTypes.STRING(20), allowNull: false },
+  language:         { type: DataTypes.STRING(30), allowNull: false },
+  code: {
+    type: DataTypes.TEXT,
+    allowNull: false,
+    defaultValue: ''
+  },
+  passedTestCases:  { type: DataTypes.INTEGER, defaultValue: 0 },
+  totalTestCases:   { type: DataTypes.INTEGER, defaultValue: 0 },
+  score:            { type: DataTypes.FLOAT, allowNull: false },
+  submittedAt:      { type: DataTypes.DATE, defaultValue: DataTypes.NOW }
+}, {
+  tableName: 'coding_submissions',
+  timestamps: false
 });
 
 module.exports = {
-  QuizSubmission: mongoose.model('QuizSubmission', quizSubmissionSchema, 'quizSubmissions'),
-  CodingSubmission: mongoose.model('CodingSubmission', codingSubmissionSchema, 'codingSubmissions')
+  QuizSubmission,
+  CodingSubmission
 };

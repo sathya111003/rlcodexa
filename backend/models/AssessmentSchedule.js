@@ -1,18 +1,19 @@
-const mongoose = require('mongoose');
+const { DataTypes } = require('sequelize');
+const sequelize = require('../config/db');
 
-const assessmentScheduleSchema = new mongoose.Schema({
-  scheduleId: { type: String, required: true, unique: true },
-  assessmentId: { type: String, required: true },
-  scheduledDate: { type: Date, required: true },
-  startTime: { type: String, required: true }, // e.g. "10:00"
-  endTime: { type: String, required: true },   // e.g. "11:00"
-  batchId: { type: String, default: '' },
-  sectionId: { type: String, default: '' },
-  departmentId: { type: String, default: '' },
-  collegeId: { type: String, default: '' },
-  createdBy: { type: String, default: '' }, // trainerId
-  status: { type: String, enum: ['scheduled', 'active', 'completed', 'cancelled'], default: 'scheduled' },
-  createdAt: { type: Date, default: Date.now }
-});
+const AssessmentSchedule = sequelize.define('AssessmentSchedule', {
+  scheduleId:    { type: DataTypes.STRING(20),  primaryKey: true },
+  assessmentId:  { type: DataTypes.STRING(20),  allowNull: false },
+  scheduledDate: { type: DataTypes.DATEONLY,    allowNull: false },
+  startTime:     { type: DataTypes.STRING(10),  allowNull: false },
+  endTime:       { type: DataTypes.STRING(10),  allowNull: false },
+  batchId:       { type: DataTypes.STRING(50),  defaultValue: '' },
+  sectionId:     { type: DataTypes.STRING(50),  defaultValue: '' },
+  departmentId:  { type: DataTypes.STRING(20),  defaultValue: '' },
+  collegeId:     { type: DataTypes.STRING(20),  defaultValue: '' },
+  createdBy:     { type: DataTypes.STRING(20),  defaultValue: '' },
+  status:        { type: DataTypes.ENUM('scheduled','active','completed','cancelled'), defaultValue: 'scheduled' },
+  createdAt:     { type: DataTypes.DATE,        defaultValue: DataTypes.NOW }
+}, { tableName: 'assessment_schedules', timestamps: false });
 
-module.exports = mongoose.model('AssessmentSchedule', assessmentScheduleSchema, 'assessmentSchedules');
+module.exports = AssessmentSchedule;
