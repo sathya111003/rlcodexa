@@ -1,15 +1,14 @@
-import React, { useState, useContext } from 'react';
+import React, { useState, useEffect, useContext } from 'react';
 import { AssessmentContext, API_BASE_URL } from '../context/AssessmentContext';
 import { Upload, FileText, CheckCircle, AlertCircle, X, HelpCircle, Code2 } from 'lucide-react';
 import './BulkUpload.css';
-import { CODING_TOPICS } from '../pages/CodingMCQ';
 import { DB_MODULES } from '../pages/DatabaseSQL';
 import { CF_MODULES } from '../pages/ComputerFundamentals';
-import { PYTHON_MODULES, JAVA_MODULES, SQL_MODULES, DSA_MODULES } from '../data/codingModules';
+import { CODING_LANGUAGES, PYTHON_MODULES, JAVA_MODULES, SQL_MODULES, DSA_MODULES } from '../data/codingModules';
 import { APTITUDE_MODULES } from '../data/aptitudeModules';
 
 const BulkUpload = ({ onComplete }) => {
-  const { isOnline, addActivityLog } = useContext(AssessmentContext);
+  const { isOnline, addActivityLog, modules, setModules, departments, currentUser } = useContext(AssessmentContext);
   const [uploadType, setUploadType] = useState('mcq'); // 'mcq' | 'coding'
   const [file, setFile] = useState(null);
   const [jsonInput, setJsonInput] = useState('');
@@ -23,8 +22,28 @@ const BulkUpload = ({ onComplete }) => {
   const [subject, setSubject] = useState('');
   const [moduleOptions, setModuleOptions] = useState([]);
   const [selectedModule, setSelectedModule] = useState(null);
+  const [newModuleName, setNewModuleName] = useState('');
+  const [newModuleDept, setNewModuleDept] = useState(currentUser?.department || departments?.[0]?.departmentName || '');
+  const [newLanguageName, setNewLanguageName] = useState('');
+  const [newLanguageDesc, setNewLanguageDesc] = useState('');
+  const [codingLanguagesState, setCodingLanguagesState] = useState(CODING_LANGUAGES);
+  const [isLoading, setIsLoading] = useState(false);
   // Selected language for coding questions
   const [language, setLanguage] = useState('');
+
+  const normalizeModule = (mod) => ({
+    id: mod.id || mod.moduleId || mod.moduleName || mod.title || String(mod),
+    title: mod.title || mod.moduleName || mod.moduleId || mod.name || String(mod),
+    departmentId: mod.departmentId || mod.department || mod.departmentName || ''
+  });
+
+  useEffect(() => {
+    if (!newModuleDept && departments && departments.length > 0) {
+      setNewModuleDept(departments[0].departmentName || departments[0].departmentId || '');
+    }
+  }, [departments, newModuleDept]);
+
+  const findLanguage = (langId) => codingLanguagesState.find((item) => item.id === langId);
 
   const handleFileChange = (e) => {
     const selected = e.target.files[0];
@@ -161,6 +180,17 @@ const BulkUpload = ({ onComplete }) => {
   const handleUpload = async () => {
     let questions = null;
 
+    if (uploadType === 'coding' && !language) {
+      setStatus('error');
+      setMessage('Select a coding language before uploading coding tasks.');
+      return;
+    }
+    if (uploadType === 'coding' && !selectedModule) {
+      setStatus('error');
+      setMessage('Select a coding module after choosing a language.');
+      return;
+    }
+
     if (mode === 'file' && file) {
       const text = await file.text();
       const ext = file.name.split('.').pop().toLowerCase();
@@ -218,6 +248,7 @@ const BulkUpload = ({ onComplete }) => {
     }
 
     setStatus('loading');
+    setIsLoading(true);
     setMessage(`Uploading ${validation.count} ${uploadType.toUpperCase()} entries...`);
 
     if (isOnline) {
@@ -245,6 +276,8 @@ const BulkUpload = ({ onComplete }) => {
       } catch (e) {
         setStatus('error');
         setMessage('Network error during upload. Check connection and try again.');
+      } finally {
+        setIsLoading(false);
       }
     } else {
       // Offline fallback: save to localStorage
@@ -262,6 +295,7 @@ const BulkUpload = ({ onComplete }) => {
       setResults({ count: validation.count, offline: true });
       addActivityLog('Staff', 'staff', 'BULK_UPLOAD', `Offline bulk upload: ${validation.count} ${uploadType} items saved locally.`);
       if (onComplete) onComplete({ count: validation.count, offline: true });
+      setIsLoading(false);
     }
   };
 
@@ -271,6 +305,11 @@ const BulkUpload = ({ onComplete }) => {
     setStatus(null);
     setMessage('');
     setResults(null);
+    setIsLoading(false);
+    setSubject('');
+    setLanguage('');
+    setModuleOptions([]);
+    setSelectedModule(null);
   };
 
   const acceptedFormats = '.json,.csv';
@@ -307,84 +346,178 @@ const BulkUpload = ({ onComplete }) => {
       {/* Subject and Module Dropdowns */}
       {uploadType && (
         <div style={{ marginBottom: '16px' }}>
-          <label className="cyber-label">Subject (Category)</label>
-          <select
-            className="cyber-input"
-            value={subject}
-            onChange={(e) => {
-              const sel = e.target.value;
-              setSubject(sel);
-              setLanguage('');
-              // Populate module options based on subject
-              let modules = [];
-              if (sel === 'Aptitude') modules = APTITUDE_MODULES;
-              else if (sel === 'Coding MCQ') modules = []; // will be set via language selection
-              else if (sel === 'Database & SQL') modules = DB_MODULES;
-              else if (sel === 'Computer Fundamentals') modules = CF_MODULES;
-              setModuleOptions(modules);
-              setSelectedModule(null);
-            }}
-          >
-            <option value="">Select Subject</option>
-            <option value="Aptitude">Aptitude</option>
-            <option value="Coding MCQ">Coding MCQ</option>
-            <option value="Database & SQL">Database & SQL</option>
-            <option value="Computer Fundamentals">Computer Fundamentals</option>
-          </select>
-          {uploadType === 'coding' && subject === 'Coding MCQ' && (
+          {uploadType === 'mcq' ? (
             <>
-              <label className="cyber-label" style={{ marginTop: '8px' }}>Select Language</label>
+              <label className="cyber-label">Subject (Category)</label>
+              <select
+                className="cyber-input"
+                value={subject}
+                onChange={(e) => {
+                  const sel = e.target.value;
+                  setSubject(sel);
+                  setSelectedModule(null);
+                  let options = [];
+                  if (sel === 'Aptitude') options = APTITUDE_MODULES.map(normalizeModule);
+                  else if (sel === 'Coding MCQ') options = [];
+                  else if (sel === 'Database & SQL') options = DB_MODULES.map(normalizeModule);
+                  else if (sel === 'Computer Fundamentals') options = CF_MODULES.map(normalizeModule);
+                  setModuleOptions(options);
+                }}
+              >
+                <option value="">Select Subject</option>
+                <option value="Aptitude">Aptitude</option>
+                <option value="Coding MCQ">Coding MCQ</option>
+                <option value="Database & SQL">Database & SQL</option>
+                <option value="Computer Fundamentals">Computer Fundamentals</option>
+              </select>
+              {moduleOptions.length > 0 && (
+                <>
+                  <label className="cyber-label" style={{ marginTop: '8px' }}>Module</label>
+                  <select
+                    className="cyber-input"
+                    value={selectedModule ? selectedModule.id : ''}
+                    onChange={(e) => {
+                      const mod = moduleOptions.find(m => m.id === e.target.value);
+                      setSelectedModule(mod);
+                    }}
+                  >
+                    <option value="">Select Module</option>
+                    {moduleOptions.map(mod => (
+                      <option key={mod.id} value={mod.id}>{mod.title}</option>
+                    ))}
+                  </select>
+                </>
+              )}
+            </>
+          ) : (
+            <>
+              <label className="cyber-label">Select Language</label>
               <select
                 className="cyber-input"
                 value={language}
                 onChange={(e) => {
                   const lang = e.target.value;
                   setLanguage(lang);
-                  let mods = [];
-                  switch (lang) {
-                    case 'python':
-                      mods = PYTHON_MODULES;
-                      break;
-                    case 'java':
-                      mods = JAVA_MODULES;
-                      break;
-                    case 'sql':
-                      mods = SQL_MODULES;
-                      break;
-                    case 'dsa':
-                      mods = DSA_MODULES;
-                      break;
-                    default:
-                      mods = [];
-                  }
-                  setModuleOptions(mods);
                   setSelectedModule(null);
+                  setStatus(null);
+                  setMessage('');
+                  const chosen = findLanguage(lang);
+                  const mods = chosen ? chosen.modules.map(normalizeModule) : [];
+                  setModuleOptions(mods);
                 }}
               >
                 <option value="">Select Language</option>
-                <option value="python">Python ({PYTHON_MODULES.length} modules)</option>
-                <option value="java">Java ({JAVA_MODULES.length} modules)</option>
-                <option value="sql">SQL ({SQL_MODULES.length} modules)</option>
-                <option value="dsa">DSA ({DSA_MODULES.length} modules)</option>
+                {codingLanguagesState.map(langObj => (
+                  <option key={langObj.id} value={langObj.id}>{langObj.title} ({langObj.modules.length} topic groups)</option>
+                ))}
               </select>
+              {!language && (
+                <p style={{ marginTop: '8px', fontSize: '12px', color: 'var(--text-muted)' }}>
+                  Select a coding language to see available module groups like Variables, Operators, and Functions.
+                </p>
+              )}
+              <div style={{ marginTop: '12px', padding: '14px', border: '1px solid rgba(148,163,184,0.35)', borderRadius: '10px', background: 'rgba(15,23,42,0.6)' }}>
+                <label className="cyber-label">Add New Coding Language</label>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', marginTop: '8px' }}>
+                  <input
+                    type="text"
+                    className="cyber-input"
+                    value={newLanguageName}
+                    onChange={(e) => setNewLanguageName(e.target.value)}
+                    placeholder="Language name e.g. Rust"
+                  />
+                  <input
+                    type="text"
+                    className="cyber-input"
+                    value={newLanguageDesc}
+                    onChange={(e) => setNewLanguageDesc(e.target.value)}
+                    placeholder="Optional description"
+                  />
+                </div>
+                <button
+                  type="button"
+                  className="btn-cyber-outline"
+                  style={{ marginTop: '10px' }}
+                  onClick={() => {
+                    const name = newLanguageName.trim();
+                    if (!name) {
+                      setStatus('error');
+                      setMessage('Enter a new coding language name before adding.');
+                      return;
+                    }
+                    const id = name.toLowerCase().replace(/\s+/g, '-');
+                    if (codingLanguagesState.some(langEntry => langEntry.id === id)) {
+                      setStatus('error');
+                      setMessage(`Language "${name}" already exists.`);
+                      return;
+                    }
+                    const newLang = {
+                      id,
+                      title: name,
+                      icon: '💻',
+                      description: newLanguageDesc || `Custom language ${name}`,
+                      color: '#34d399',
+                      modules: []
+                    };
+                    setCodingLanguagesState(prev => [...prev, newLang]);
+                    setLanguage(id);
+                    setSelectedModule(null);
+                    setModuleOptions([]);
+                    setNewLanguageName('');
+                    setNewLanguageDesc('');
+                    setStatus('success');
+                    setMessage(`Added new language ${name}. Now create a coding module group.`);
+                  }}
+                >
+                  Add New Language
+                </button>
+              </div>
+              {language && moduleOptions.length > 0 && (
+                <>
+                  <label className="cyber-label" style={{ marginTop: '8px' }}>Coding Module Group</label>
+                  <select
+                    className="cyber-input"
+                    value={selectedModule ? selectedModule.id : ''}
+                    onChange={(e) => {
+                      const mod = moduleOptions.find(m => m.id === e.target.value);
+                      setSelectedModule(mod);
+                    }}
+                  >
+                    <option value="">Select Coding Topic Group</option>
+                    {moduleOptions.map(mod => (
+                      <option key={mod.id} value={mod.id}>{mod.title}</option>
+                    ))}
+                  </select>
+                </>
+              )}
             </>
           )}
-          {moduleOptions.length > 0 && (
+
+          {modules && modules.length > 0 && (
             <>
-              <label className="cyber-label" style={{ marginTop: '8px' }}>Module</label>
+              <label className="cyber-label" style={{ marginTop: '12px' }}>Existing Platform Modules</label>
               <select
                 className="cyber-input"
                 value={selectedModule ? selectedModule.id : ''}
                 onChange={(e) => {
-                  const mod = moduleOptions.find(m => m.id === e.target.value);
-                  setSelectedModule(mod);
+                  const mod = modules.find(m => m.moduleId === e.target.value);
+                  if (mod) {
+                    setSelectedModule(normalizeModule(mod));
+                    if (uploadType === 'coding' && !language) {
+                      setMessage('Select a coding language before choosing a platform module.');
+                      setStatus('error');
+                    }
+                  }
                 }}
               >
-                <option value="">Select Module</option>
-                {moduleOptions.map(mod => (
-                  <option key={mod.id} value={mod.id}>{mod.title}</option>
+                <option value="">Select an existing module</option>
+                {modules.map(mod => (
+                  <option key={mod.moduleId} value={mod.moduleId}>{mod.moduleName || mod.moduleId}</option>
                 ))}
               </select>
+              <p style={{ marginTop: '8px', color: 'var(--text-muted)', fontSize: '12px' }}>
+                Use existing platform modules, or create a new module below and attach it to this upload.
+              </p>
             </>
           )}
         </div>
@@ -479,14 +612,14 @@ const BulkUpload = ({ onComplete }) => {
         </div>
       )}
 
-      <div style={{ display: 'flex', gap: '12px', marginTop: '16px' }}>
+      <div style={{ display: 'flex', gap: '12px', marginTop: '16px', alignItems: 'center' }}>
         <button
           className="btn-neon"
           onClick={handleUpload}
-          disabled={status === 'loading'}
-          style={{ opacity: status === 'loading' ? 0.6 : 1 }}
+          disabled={status === 'loading' || isLoading}
+          style={{ opacity: status === 'loading' || isLoading ? 0.6 : 1 }}
         >
-          {status === 'loading' ? 'Uploading...' : `Upload ${uploadType === 'coding' ? 'Coding Tasks' : 'MCQs'}`}
+          {(status === 'loading' || isLoading) ? 'Uploading...' : `Upload ${uploadType === 'coding' ? 'Coding Tasks' : 'MCQs'}`}
         </button>
         {(status === 'success' || status === 'error') && (
           <button className="btn-cyber-outline" onClick={resetForm}>
@@ -494,7 +627,85 @@ const BulkUpload = ({ onComplete }) => {
           </button>
         )}
       </div>
+      {isLoading && (
+        <div style={{ marginTop: '10px', color: 'var(--secondary-cyan)', fontSize: '13px' }}>
+          Upload in progress... Please wait until the request completes.
+        </div>
+      )}
 
+      <div style={{ marginTop: '20px', padding: '16px', background: 'rgba(15,23,42,0.5)', borderRadius: '8px', border: '1px solid var(--border-color)' }}>
+        <h4 style={{ fontSize: '13px', fontWeight: 'bold', marginBottom: '8px' }}>Create or select a module</h4>
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', marginBottom: '16px' }}>
+          <div>
+            <label className="cyber-label">Module Name</label>
+            <input
+              type="text"
+              className="cyber-input"
+              value={newModuleName}
+              onChange={(e) => setNewModuleName(e.target.value)}
+              placeholder="e.g. Object Oriented Programming"
+            />
+          </div>
+          <div>
+            <label className="cyber-label">Department</label>
+            <select
+              className="cyber-input"
+              value={newModuleDept}
+              onChange={(e) => setNewModuleDept(e.target.value)}
+            >
+              {departments && departments.length > 0 ? departments.map((d) => (
+                <option key={d.departmentId || d.departmentName} value={d.departmentName || d.departmentId}>{d.departmentName || d.departmentId}</option>
+              )) : (
+                <option value="">No departments loaded</option>
+              )}
+            </select>
+          </div>
+        </div>
+        <button
+          type="button"
+          className="btn-cyber-outline"
+          onClick={() => {
+            const moduleName = newModuleName.trim();
+            const departmentId = newModuleDept || currentUser?.department || (departments?.[0]?.departmentName || '');
+            if (!moduleName) {
+              setStatus('error');
+              setMessage('Enter a module name before adding.');
+              return;
+            }
+            if (uploadType === 'coding' && !language) {
+              setStatus('error');
+              setMessage('Choose a coding language before adding a coding module group.');
+              return;
+            }
+            const newMod = {
+              id: uploadType === 'coding' ? `${language}-${Date.now().toString().slice(-5)}` : undefined,
+              moduleId: uploadType === 'mcq' ? `MOD${Date.now().toString().slice(-5)}` : undefined,
+              moduleName,
+              title: moduleName,
+              departmentId
+            };
+            if (uploadType === 'mcq') {
+              setModules(prev => Array.isArray(prev) ? [...prev, newMod] : [newMod]);
+            } else {
+              setCodingLanguagesState(prev => prev.map(lang => {
+                if (lang.id !== language) return lang;
+                return {
+                  ...lang,
+                  modules: [...lang.modules, { id: newMod.id, title: newMod.title }]
+                };
+              }));
+            }
+            setSelectedModule(normalizeModule(newMod));
+            setModuleOptions(prev => [...prev, normalizeModule(newMod)]);
+            setNewModuleName('');
+            setStatus('success');
+            setMessage('New module created locally and selected for bulk upload.');
+          }}
+          style={{ width: 'fit-content', marginTop: '8px' }}
+        >
+          Add Module
+        </button>
+      </div>
       <div style={{ marginTop: '20px', padding: '16px', background: 'rgba(15,23,42,0.5)', borderRadius: '8px', border: '1px solid var(--border-color)' }}>
         <h4 style={{ fontSize: '13px', fontWeight: 'bold', marginBottom: '8px' }}>File Format Guide</h4>
         <div style={{ fontSize: '12px', color: 'var(--text-muted)', lineHeight: '1.8' }}>

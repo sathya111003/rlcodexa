@@ -16,7 +16,12 @@ export const APTITUDE_MODULES = [
               { q: 'Which of the following is a prime number?', options: ['87', '89', '91', '93'], answer: 1 },
               { q: 'The value of 5! (5 factorial) is:', options: ['60', '120', '24', '720'], answer: 1 },
               { q: 'How many factors does the number 36 have?', options: ['6', '7', '8', '9'], answer: 2 },
-              { q: 'What is the place value of 6 in 4,56,789?', options: ['6000', '60000', '600', '6'], answer: 0 }
+              { q: 'What is the place value of 6 in 4,56,789?', options: ['6000', '60000', '600', '6'], answer: 0 },
+              { q: 'What is the smallest number divisible by both 2 and 3?', options: ['5', '6', '4', '8'], answer: 1 },
+              { q: 'What is 7 × 8?', options: ['54', '56', '58', '48'], answer: 1 },
+              { q: 'Which number is both a square and a cube?', options: ['16', '25', '64', '81'], answer: 2 },
+              { q: 'What is 15% of 200?', options: ['20', '25', '30', '35'], answer: 2 },
+              { q: 'How many even numbers are there between 10 and 20?', options: ['4', '5', '6', '7'], answer: 2 }
             ]
           },
           {
@@ -27,7 +32,12 @@ export const APTITUDE_MODULES = [
               { q: 'How many factors does 48 have?', options: ['10', '8', '12', '9'], answer: 0 },
               { q: 'What is the sum of first 10 even numbers?', options: ['110', '100', '90', '120'], answer: 0 },
               { q: 'Which is the largest 4-digit number?', options: ['9999', '9998', '10000', '99999'], answer: 0 },
-              { q: 'What is the face value of 7 in 3,75,621?', options: ['7', '70000', '7000', '700'], answer: 0 }
+              { q: 'What is the face value of 7 in 3,75,621?', options: ['7', '70000', '7000', '700'], answer: 0 },
+              { q: 'What is 12 × 12?', options: ['124', '144', '134', '154'], answer: 1 },
+              { q: 'What is the next prime after 11?', options: ['13', '15', '12', '14'], answer: 0 },
+              { q: 'If x = 8 and y = 4, what is x ÷ y?', options: ['1', '2', '4', '32'], answer: 1 },
+              { q: 'The digit in tens place of 347 is:', options: ['3', '4', '7', '0'], answer: 2 },
+              { q: 'What is 25% of 80?', options: ['20', '25', '40', '60'], answer: 0 }
             ]
           },
           {
@@ -38,7 +48,12 @@ export const APTITUDE_MODULES = [
               { q: 'What is the smallest composite number?', options: ['4', '2', '1', '6'], answer: 0 },
               { q: 'How many prime numbers are between 1 and 50?', options: ['15', '12', '18', '10'], answer: 0 },
               { q: 'The sum of first 15 natural numbers is:', options: ['120', '105', '110', '130'], answer: 0 },
-              { q: 'What is the product of first 4 prime numbers?', options: ['210', '120', '240', '180'], answer: 0 }
+              { q: 'What is the product of first 4 prime numbers?', options: ['210', '120', '240', '180'], answer: 0 },
+              { q: 'What is the next square number after 49?', options: ['56', '64', '59', '63'], answer: 1 },
+              { q: 'Which of these is divisible by 3?', options: ['124', '135', '148', '151'], answer: 1 },
+              { q: 'What is 6² + 8²?', options: ['100', '90', '116', '64'], answer: 0 },
+              { q: 'What is 9 × 9?', options: ['81', '72', '90', '79'], answer: 0 },
+              { q: 'What is 10% of 250?', options: ['20', '25', '30', '35'], answer: 1 }
             ]
           }
         ]

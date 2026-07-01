@@ -1,5 +1,6 @@
 import React, { useState, useContext, useEffect } from 'react';
 import { AssessmentContext, AssessmentProvider } from './context/AssessmentContext';
+import ErrorBoundary from './components/ErrorBoundary';
 import CyberGrid from './components/CyberGrid';
 import Sidebar from './components/Sidebar';
 import Register from './pages/Register';
@@ -160,7 +161,9 @@ const MainAppContent = () => {
 function App() {
   return (
     <AssessmentProvider>
-      <MainAppContent />
+      <ErrorBoundary>
+        <MainAppContent />
+      </ErrorBoundary>
     </AssessmentProvider>
   );
 }

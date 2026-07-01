@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useContext } from 'react';
+import React, { useState, useEffect, useContext, useRef, useCallback } from 'react';
 import { AssessmentContext } from '../context/AssessmentContext';
 import SecureMonitor from '../components/SecureMonitor';
 import { Clock, ShieldCheck, ChevronRight, ChevronLeft, Send, Sparkles, AlertTriangle } from 'lucide-react';
@@ -62,6 +62,7 @@ const FALLBACK_QUESTIONS = [
 ];
 
 const Quiz = ({ setCurrentPage }) => {
+  const quizRootRef = useRef(null);
   const { currentUser, updateQuizScore, addActivityLog, isOnline } = useContext(AssessmentContext);
   const [questions, setQuestions] = useState(FALLBACK_QUESTIONS);
   const [currentIdx, setCurrentIdx] = useState(0);
@@ -69,6 +70,7 @@ const Quiz = ({ setCurrentPage }) => {
   const [globalTimer, setGlobalTimer] = useState(600); // 10 minutes
   const [minTimer, setMinTimer] = useState(10); // 10 seconds min timer
   const [quizFinished, setQuizFinished] = useState(false);
+  const [isFullscreen, setIsFullscreen] = useState(false);
 
   // Load questions from database if online
   useEffect(() => {
@@ -101,11 +103,44 @@ const Quiz = ({ setCurrentPage }) => {
     addActivityLog(currentUser?.name || "Student", "student", "QUIZ_START", "Opened Daily Quiz terminal.");
   }, [isOnline]);
 
+  const requestFullScreen = useCallback(() => {
+    const el = quizRootRef.current || document.documentElement;
+    if (!el) return;
+    const launch = el.requestFullscreen || el.webkitRequestFullscreen || el.mozRequestFullScreen || el.msRequestFullscreen;
+    if (launch) {
+      launch.call(el).catch(() => {
+        addActivityLog(currentUser?.name || 'Student', 'student', 'FULLSCREEN_FAIL', 'Failed to enter fullscreen mode during quiz.');
+      });
+    }
+  }, [addActivityLog, currentUser]);
+
   useEffect(() => {
     if (!currentUser || currentUser.completedQuiz) {
       setCurrentPage('dashboard');
     }
   }, []);
+
+  useEffect(() => {
+    const updateFullscreenState = () => {
+      const active = !!(document.fullscreenElement || document.webkitFullscreenElement || document.mozFullScreenElement || document.msFullscreenElement);
+      setIsFullscreen(active);
+    };
+
+    updateFullscreenState();
+    document.addEventListener('fullscreenchange', updateFullscreenState);
+    document.addEventListener('webkitfullscreenchange', updateFullscreenState);
+
+    return () => {
+      document.removeEventListener('fullscreenchange', updateFullscreenState);
+      document.removeEventListener('webkitfullscreenchange', updateFullscreenState);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!quizFinished && !isFullscreen) {
+      requestFullScreen();
+    }
+  }, [quizFinished, isFullscreen, requestFullScreen]);
 
   // Global countdown
   useEffect(() => {
@@ -193,8 +228,23 @@ const Quiz = ({ setCurrentPage }) => {
   const progressPercentage = ((currentIdx + 1) / questions.length) * 100;
 
   return (
-    <div style={{ position: 'relative', minHeight: 'calc(100vh - 60px)' }}>
+    <div ref={quizRootRef} style={{ position: 'relative', minHeight: 'calc(100vh - 60px)' }}>
       <SecureMonitor active={!quizFinished} />
+      {!quizFinished && !isFullscreen && (
+        <div className="glass-panel" style={{ marginBottom: '20px', padding: '18px', border: '1px solid rgba(239,68,68,0.3)', background: 'rgba(254, 226, 226, 0.15)' }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', flexWrap: 'wrap' }}>
+            <div>
+              <div style={{ fontSize: '12px', color: '#ef4444', fontWeight: '700', marginBottom: '6px' }}>FULLSCREEN REQUIRED</div>
+              <div style={{ fontSize: '13px', color: 'var(--text-muted)' }}>
+                The quiz should be taken in fullscreen mode. Press the button below or use your browser's fullscreen control, then continue answering.
+              </div>
+            </div>
+            <button className="btn-neon" onClick={requestFullScreen} style={{ padding: '10px 20px' }}>
+              Enter Fullscreen
+            </button>
+          </div>
+        </div>
+      )}
 
       <div className="page-header" style={{ marginBottom: '20px' }}>
         <div>

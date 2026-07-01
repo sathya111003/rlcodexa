@@ -20,7 +20,7 @@ const GroupCard = React.memo(({ g, done, onSelect }) => (
       )}
     </div>
     <p style={{ color: 'var(--text-muted)', fontSize: '12px' }}>
-      5 multiple choice questions
+      {g.questions.length} multiple choice questions
     </p>
   </div>
 ));

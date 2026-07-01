@@ -57,7 +57,7 @@ const Aptitude = ({ setCurrentPage }) => {
           </div>
         </div>
         <p style={{ color: 'var(--text-muted)', fontSize: '14px', marginBottom: '24px' }}>
-          Select a module to begin. Each module has sub-modules with 5 questions each.
+          Select a module to begin. Each module contains sub-modules and grouped topics with real question counts.
         </p>
         <ModuleSelection
           modules={APTITUDE_MODULES}

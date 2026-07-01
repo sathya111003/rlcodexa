@@ -45,12 +45,45 @@ const SecureMonitor = ({ active }) => {
       addInfraction("Window Focus Lost", "Lost browser window focus. Clicking outside exam area.");
     };
 
+    const handleFullscreenChange = () => {
+      const isFullscreen = !!(document.fullscreenElement || document.webkitFullscreenElement || document.mozFullScreenElement || document.msFullscreenElement);
+      if (active && !isFullscreen) {
+        addInfraction("Fullscreen Exit", "You exited fullscreen during the exam. Stay in fullscreen or your progress may be penalized.");
+      }
+    };
+
+    const handleKeyDown = (e) => {
+      if (!active) return;
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        addInfraction("Escape Pressed", "Pressing Escape during the assessment is prohibited.");
+      }
+      if ((e.key === 'd' || e.key === 'D') && (e.metaKey || e.ctrlKey)) {
+        e.preventDefault();
+        e.stopPropagation();
+        addInfraction("Browser Shortcut Blocked", "Bookmarking or leaving via shortcut is blocked during the exam.");
+      }
+    };
+
+    const handleBeforeUnload = (e) => {
+      if (!active) return;
+      const message = "You are currently in an active exam. Leaving now may lose your answers.";
+      e.preventDefault();
+      e.returnValue = message;
+      return message;
+    };
+
     // Attach listeners
     document.addEventListener('copy', handleCopy);
     document.addEventListener('paste', handlePaste);
     document.addEventListener('visibilitychange', handleVisibilityChange);
     window.addEventListener('resize', handleResize);
     window.addEventListener('blur', handleBlur);
+    document.addEventListener('fullscreenchange', handleFullscreenChange);
+    document.addEventListener('webkitfullscreenchange', handleFullscreenChange);
+    window.addEventListener('keydown', handleKeyDown, true);
+    window.addEventListener('beforeunload', handleBeforeUnload);
 
     return () => {
       document.removeEventListener('copy', handleCopy);
@@ -58,6 +91,10 @@ const SecureMonitor = ({ active }) => {
       document.removeEventListener('visibilitychange', handleVisibilityChange);
       window.removeEventListener('resize', handleResize);
       window.removeEventListener('blur', handleBlur);
+      document.removeEventListener('fullscreenchange', handleFullscreenChange);
+      document.removeEventListener('webkitfullscreenchange', handleFullscreenChange);
+      window.removeEventListener('keydown', handleKeyDown, true);
+      window.removeEventListener('beforeunload', handleBeforeUnload);
     };
   }, [active, addInfraction]);
 

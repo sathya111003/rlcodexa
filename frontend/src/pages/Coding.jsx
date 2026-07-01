@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useContext, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useContext, useMemo, useCallback, useRef } from 'react';
 import { AssessmentContext } from '../context/AssessmentContext';
 import SecureMonitor from '../components/SecureMonitor';
 import { Play, Send, Clock, Terminal, Sparkles, ShieldAlert, ArrowLeft, Code2 } from 'lucide-react';
@@ -28,6 +28,7 @@ const getDefaultTemplate = (language, question) => {
 };
 
 const Coding = ({ setCurrentPage }) => {
+  const codingRootRef = useRef(null);
   const { currentUser, updateCodingScore, addActivityLog } = useContext(AssessmentContext);
 
   const [selectedLanguage, setSelectedLanguage] = useState(null);
@@ -45,6 +46,17 @@ const Coding = ({ setCurrentPage }) => {
     [selectedSubModule]
   );
 
+  const requestCodingFullscreen = useCallback(() => {
+    const el = codingRootRef.current || document.documentElement;
+    if (!el) return;
+    const launch = el.requestFullscreen || el.webkitRequestFullscreen || el.mozRequestFullScreen || el.msRequestFullscreen;
+    if (launch) {
+      launch.call(el).catch(() => {
+        addActivityLog(currentUser?.name || 'Student', 'student', 'FULLSCREEN_FAIL', 'Failed to enter fullscreen mode during coding challenge.');
+      });
+    }
+  }, [addActivityLog, currentUser]);
+
   useEffect(() => {
     if (!currentUser) {
       setCurrentPage('dashboard');
@@ -52,6 +64,30 @@ const Coding = ({ setCurrentPage }) => {
     }
     addActivityLog(currentUser.name, "student", "CODING_START", "Opened Code Sandbox.");
   }, []);
+
+  const [isFullscreen, setIsFullscreen] = useState(false);
+
+  useEffect(() => {
+    const updateFullscreenState = () => {
+      const active = !!(document.fullscreenElement || document.webkitFullscreenElement || document.mozFullScreenElement || document.msFullscreenElement);
+      setIsFullscreen(active);
+    };
+
+    updateFullscreenState();
+    document.addEventListener('fullscreenchange', updateFullscreenState);
+    document.addEventListener('webkitfullscreenchange', updateFullscreenState);
+
+    return () => {
+      document.removeEventListener('fullscreenchange', updateFullscreenState);
+      document.removeEventListener('webkitfullscreenchange', updateFullscreenState);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!isSubmitting && !isFullscreen && selectedSubModule) {
+      requestCodingFullscreen();
+    }
+  }, [isFullscreen, requestCodingFullscreen, selectedSubModule, isSubmitting]);
 
   // Countdown timer
   useEffect(() => {
@@ -93,17 +129,6 @@ const Coding = ({ setCurrentPage }) => {
       updatedStatus[idx] = { hasRun: false, passed: 0, logs: `Language switched to ${lang.toUpperCase()}. Code sandbox reset.` };
     });
     
-    // Reset templates to selected language
-    setAnswersCode({
-      0: WEEKLY_QUESTIONS[0].templates[lang],
-      1: WEEKLY_QUESTIONS[1].templates[lang],
-      2: WEEKLY_QUESTIONS[2].templates[lang]
-    });
-    setTestStatus({
-      0: { hasRun: false, passed: 0, logs: `Language switched to ${lang.toUpperCase()}. Code arena reset.` },
-      1: { hasRun: false, passed: 0, logs: `Language switched to ${lang.toUpperCase()}. Code arena reset.` },
-      2: { hasRun: false, passed: 0, logs: `Language switched to ${lang.toUpperCase()}. Code arena reset.` }
-    });
     setAnswersCode(updatedCodes);
     setTestStatus(updatedStatus);
   };
@@ -340,8 +365,23 @@ const Coding = ({ setCurrentPage }) => {
   const activeStatus = testStatus[activeQuestionIdx] || { hasRun: false, passed: 0, logs: "Console ready." };
 
   return (
-    <div style={{ height: 'calc(100vh - 60px)', display: 'flex', flexDirection: 'column' }}>
+    <div ref={codingRootRef} style={{ height: 'calc(100vh - 60px)', display: 'flex', flexDirection: 'column' }}>
       <SecureMonitor active={!isSubmitting} />
+      {!isSubmitting && !isFullscreen && selectedSubModule && (
+        <div className="glass-panel" style={{ marginBottom: '20px', padding: '18px', border: '1px solid rgba(239,68,68,0.3)', background: 'rgba(254, 226, 226, 0.15)' }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', flexWrap: 'wrap' }}>
+            <div>
+              <div style={{ fontSize: '12px', color: '#ef4444', fontWeight: '700', marginBottom: '6px' }}>FULLSCREEN REQUIRED</div>
+              <div style={{ fontSize: '13px', color: 'var(--text-muted)' }}>
+                The coding workspace should be in fullscreen mode. Click the button to continue in secure mode.
+              </div>
+            </div>
+            <button className="btn-neon" onClick={requestCodingFullscreen} style={{ padding: '10px 20px' }}>
+              Enter Fullscreen
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Header bar */}
       <div className="page-header" style={{ marginBottom: '10px', flexShrink: 0 }}>

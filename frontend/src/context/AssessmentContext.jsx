@@ -1,5 +1,21 @@
 import React, { createContext, useState, useEffect } from 'react';
 import confetti from 'canvas-confetti';
+import { INITIAL_STUDENT_WHITELIST } from '../data/whitelistData';
+import {
+  fetchBackendStatus,
+  fetchStudents,
+  fetchSyslogs,
+  fetchColleges,
+  fetchDepartments,
+  fetchBatches,
+  fetchSections,
+  fetchSemesters,
+  fetchModules,
+  register,
+  registerDirect,
+  login,
+  logout
+} from '../services/authService';
 
 export const API_BASE_URL = typeof window !== 'undefined' && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
   ? 'http://localhost:5000/api'
@@ -66,14 +82,10 @@ export const AssessmentProvider = ({ children }) => {
   // Check backend server status
   const checkStatus = async () => {
     try {
-      const res = await fetch(`${API_BASE_URL}/health`);
-      const data = await res.json();
-      if (data.status === 'online') {
-        setIsOnline(true);
-        return true;
-      }
-      setIsOnline(false);
-      return false;
+      const data = await fetchBackendStatus();
+      const isServerOnline = data?.status === 'online';
+      setIsOnline(isServerOnline);
+      return isServerOnline;
     } catch (e) {
       setIsOnline(false);
       return false;
@@ -83,8 +95,7 @@ export const AssessmentProvider = ({ children }) => {
   // Fetch data from Express backend
   const fetchBackendData = async () => {
     try {
-      const studentsRes = await fetch(`${API_BASE_URL}/admin/students`);
-      const studentsData = await studentsRes.json();
+      const studentsData = await fetchStudents();
       setStudents(studentsData);
 
       // Sync current student user with the refreshed database state
@@ -98,28 +109,26 @@ export const AssessmentProvider = ({ children }) => {
         return prev;
       });
 
-      const logsRes = await fetch(`${API_BASE_URL}/admin/syslogs`);
-      const logsData = await logsRes.json();
+      const logsData = await fetchSyslogs();
       setActivityLogs(logsData);
 
-      const collegesRes = await fetch(`${API_BASE_URL}/admin/colleges`);
-      const collegesData = await collegesRes.json();
+      const collegesData = await fetchColleges();
       setColleges(collegesData);
 
-      const deptRes = await fetch(`${API_BASE_URL}/admin/departments`);
-      setDepartments(await deptRes.json());
+      const deptData = await fetchDepartments();
+      setDepartments(deptData);
 
-      const batchRes = await fetch(`${API_BASE_URL}/admin/batches`);
-      setBatches(await batchRes.json());
+      const batchData = await fetchBatches();
+      setBatches(batchData);
 
-      const secRes = await fetch(`${API_BASE_URL}/admin/sections`);
-      setSections(await secRes.json());
+      const sectionData = await fetchSections();
+      setSections(sectionData);
 
-      const semRes = await fetch(`${API_BASE_URL}/admin/semesters`);
-      setSemesters(await semRes.json());
+      const semesterData = await fetchSemesters();
+      setSemesters(semesterData);
 
-      const modRes = await fetch(`${API_BASE_URL}/admin/modules`);
-      setModules(await modRes.json());
+      const moduleData = await fetchModules();
+      setModules(moduleData);
     } catch (error) {
       console.error("Error loading backend data:", error);
     }
@@ -171,12 +180,7 @@ export const AssessmentProvider = ({ children }) => {
   const registerStudent = async (rollNo, name, email, department, password) => {
     if (isOnline) {
       try {
-        const res = await fetch(`${API_BASE_URL}/auth/register`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ rollNo, name, email, department, password })
-        });
-        const data = await res.json();
+        const data = await register({ rollNo, name, email, department, password });
         if (data.success) {
           await fetchBackendData();
           return { success: true, student: data.student };
@@ -184,7 +188,7 @@ export const AssessmentProvider = ({ children }) => {
           return { success: false, message: data.message };
         }
       } catch (error) {
-        return { success: false, message: "Network error during backend registration." };
+        return { success: false, message: error.message || "Network error during backend registration." };
       }
     } else {
       // Offline fallback
@@ -213,15 +217,10 @@ export const AssessmentProvider = ({ children }) => {
     }
   };
 
-  const registerDirectStudent = async (rollNo, name, email, college, department, password) => {
+  const registerDirectStudent = async (rollNo, name, email, college, department, password, hod = '', trainer = '') => {
     if (isOnline) {
       try {
-        const res = await fetch(`${API_BASE_URL}/auth/register-direct`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ rollNo, name, email, college, department, password })
-        });
-        const data = await res.json();
+        const data = await registerDirect({ rollNo, name, email, college, department, password, hod, trainer });
         if (data.success) {
           await fetchBackendData();
           return { success: true, student: data.student };
@@ -229,7 +228,7 @@ export const AssessmentProvider = ({ children }) => {
           return { success: false, message: data.message };
         }
       } catch (error) {
-        return { success: false, message: "Network error during direct registration." };
+        return { success: false, message: error.message || "Network error during direct registration." };
       }
     } else {
       // Offline fallback
@@ -244,6 +243,8 @@ export const AssessmentProvider = ({ children }) => {
         email: email.toLowerCase(),
         department: department || "Computer Science & Engineering",
         college: college || "ABC Engineering College",
+        hod: hod || 'Unassigned',
+        trainer: trainer || 'Unassigned',
         registered: false,
         status: 'pending',
         password,
@@ -263,7 +264,7 @@ export const AssessmentProvider = ({ children }) => {
 
       const updatedStudents = [...students, newStudent];
       setStudents(updatedStudents);
-      addActivityLog(name, "student", "REGISTRATION", `Directly registered student ID: ${rollNo} under College: ${college}`);
+      addActivityLog(name, "student", "REGISTRATION", `Directly registered student ID: ${rollNo} under College: ${college} (HOD: ${hod || 'none'})`);
       return { success: true, student: newStudent };
     }
   };
@@ -272,12 +273,7 @@ export const AssessmentProvider = ({ children }) => {
     if (isOnline) {
       try {
         const backendRole = role === 'assessment' ? 'student' : (role === 'staff' ? 'trainer' : role);
-        const res = await fetch(`${API_BASE_URL}/auth/login`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ email, password, role: backendRole })
-        });
-        const data = await res.json();
+        const data = await login({ email, password, role: backendRole });
         if (data.success) {
           // Adjust role string for frontend compatibility
           let sessionRole = data.user.role;
@@ -307,11 +303,7 @@ export const AssessmentProvider = ({ children }) => {
     if (currentUser) {
       if (isOnline) {
         try {
-          await fetch(`${API_BASE_URL}/auth/logout`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ userId: currentUser.userId || (currentUser.role === 'student' ? currentUser.studentId : currentUser.id) })
-          });
+          await logout({ userId: currentUser.userId || (currentUser.role === 'student' ? currentUser.studentId : currentUser.id) });
         } catch (e) {
           console.error('Logout error', e);
         }

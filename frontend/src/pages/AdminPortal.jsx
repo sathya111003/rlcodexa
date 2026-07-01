@@ -17,7 +17,7 @@ import {
 } from 'lucide-react';
 
 const AdminPortal = () => {
-  const { students, colleges, departments, batches, modules, setDepartments, setModules, setColleges, activityLogs, resetAllData, isOnline, refreshData, approveStudent, deleteStudent, deleteStaff, deleteCollege } = useContext(AssessmentContext);
+  const { students, colleges, departments, batches, modules, setDepartments, setModules, setColleges, activityLogs, resetAllData, isOnline, refreshData, approveStudent, deleteStudent, deleteStaff, deleteCollege, registerDirectStudent } = useContext(AssessmentContext);
   const [activeTab, setActiveTab] = useState('whitelist');
   const [filterType, setFilterType] = useState('all');
 
@@ -50,6 +50,16 @@ const AdminPortal = () => {
   const [staffCollege, setStaffCollege] = useState('');
   const [selectedHubCollege, setSelectedHubCollege] = useState('');
 
+  // Student Creation State
+  const [studentCollege, setStudentCollege] = useState('');
+  const [studentHod, setStudentHod] = useState('');
+  const [studentTrainer, setStudentTrainer] = useState('');
+  const [studentDepartment, setStudentDepartment] = useState('Computer Science & Engineering');
+  const [studentId, setStudentId] = useState('');
+  const [studentName, setStudentName] = useState('');
+  const [studentEmail, setStudentEmail] = useState('');
+  const [studentPassword, setStudentPassword] = useState('student123');
+
   // Assessments State
   const [assessments, setAssessments] = useState([]);
   const [assTitle, setAssTitle] = useState('');
@@ -69,6 +79,7 @@ const AdminPortal = () => {
       if (!staffCollege) setStaffCollege(colleges[0].collegeName);
       if (!whitelistCollege) setWhitelistCollege(colleges[0].collegeName);
       if (!selectedHubCollege) setSelectedHubCollege(colleges[0].collegeName);
+      if (!studentCollege) setStudentCollege(colleges[0].collegeName);
     }
   }, [colleges]);
 
@@ -262,6 +273,40 @@ const AdminPortal = () => {
       setStaffName(''); setStaffEmail(''); setStaffPhone('');
     }
   };
+
+  // Student Creation
+  const handleCreateStudent = async (e) => {
+    e.preventDefault();
+    if (!studentCollege || !studentDepartment || !studentId || !studentName || !studentEmail || !studentPassword) {
+      return alert("Please complete all student fields.");
+    }
+
+    try {
+      const res = await registerDirectStudent(
+        studentId.trim(),
+        studentName.trim(),
+        studentEmail.trim(),
+        studentCollege,
+        studentDepartment,
+        studentPassword,
+        studentHod,
+        studentTrainer
+      );
+
+      if (res.success) {
+        alert(`Student ${studentName} created successfully.`);
+        setStudentId(''); setStudentName(''); setStudentEmail(''); setStudentPassword('');
+        setStudentHod(''); setStudentTrainer('');
+      } else {
+        alert(res.message);
+      }
+    } catch (error) {
+      alert("Error creating student.");
+    }
+  };
+
+  const getHodsForCollege = (collegeName) => staff.filter(s => s.role === 'hod' && s.details?.college === collegeName);
+  const getTrainersForCollege = (collegeName) => staff.filter(s => s.role === 'trainer' && s.details?.college === collegeName);
 
   // Assessment Creation
   const handleCreateAssessment = async (e) => {
@@ -648,6 +693,109 @@ const AdminPortal = () => {
       </div>
     </div>
   );
+
+  const renderStudentManagement = () => {
+    const activeHods = getHodsForCollege(studentCollege);
+    const activeTrainers = getTrainersForCollege(studentCollege);
+
+    return (
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+        <div className="glass-panel" style={{ padding: '20px' }}>
+          <h3 style={{ fontSize: '15px', fontWeight: 'bold', marginBottom: '15px', display: 'flex', gap: '6px', alignItems: 'center' }}>
+            <Plus size={16} color="var(--primary-blue)" /> Create Student Record
+          </h3>
+          <form onSubmit={handleCreateStudent} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '15px', alignItems: 'end' }}>
+            <div>
+              <label className="cyber-label">College</label>
+              <select className="cyber-select" value={studentCollege} onChange={(e) => { setStudentCollege(e.target.value); setStudentHod(''); setStudentTrainer(''); }}>
+                {colleges.map((c, idx) => (
+                  <option key={idx} value={c.collegeName}>{c.collegeName}</option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="cyber-label">HOD / Department Head</label>
+              <select className="cyber-select" value={studentHod} onChange={(e) => setStudentHod(e.target.value)}>
+                <option value="">Select HOD</option>
+                {activeHods.map((h, idx) => (
+                  <option key={idx} value={h.name}>{h.name} - {h.details?.department}</option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="cyber-label">Trainer / Mentor</label>
+              <select className="cyber-select" value={studentTrainer} onChange={(e) => setStudentTrainer(e.target.value)}>
+                <option value="">Optional Trainer</option>
+                {activeTrainers.map((t, idx) => (
+                  <option key={idx} value={t.name}>{t.name} - {t.details?.specialization?.join(', ')}</option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="cyber-label">Department</label>
+              <select className="cyber-select" value={studentDepartment} onChange={(e) => setStudentDepartment(e.target.value)}>
+                {departments.map((d, idx) => (
+                  <option key={idx} value={d.departmentName || d.departmentId}>{d.departmentName || d.departmentId}</option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="cyber-label">Roll Number</label>
+              <input type="text" placeholder="e.g. CG-2026-51" className="cyber-input" value={studentId} onChange={(e) => setStudentId(e.target.value)} />
+            </div>
+            <div>
+              <label className="cyber-label">Full Name</label>
+              <input type="text" placeholder="e.g. Priyan Bose" className="cyber-input" value={studentName} onChange={(e) => setStudentName(e.target.value)} />
+            </div>
+            <div>
+              <label className="cyber-label">Institutional Email</label>
+              <input type="email" placeholder="priyan.b@codegate.edu" className="cyber-input" value={studentEmail} onChange={(e) => setStudentEmail(e.target.value)} />
+            </div>
+            <div>
+              <label className="cyber-label">Password</label>
+              <input type="password" placeholder="student123" className="cyber-input" value={studentPassword} onChange={(e) => setStudentPassword(e.target.value)} />
+            </div>
+            <button type="submit" className="btn-neon" style={{ padding: '10px' }}>Create Student</button>
+          </form>
+        </div>
+
+        <div className="glass-panel" style={{ padding: '24px' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '18px' }}>
+            <h3 style={{ fontSize: '16px', fontWeight: 'bold' }}>Student Directory</h3>
+            <span style={{ color: 'var(--text-muted)', fontSize: '13px' }}>{students.length} total students</span>
+          </div>
+          <table className="leaderboard-table">
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Name</th>
+                <th>Email</th>
+                <th>College</th>
+                <th>Department</th>
+                <th>HOD</th>
+                <th>Trainer</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              {students.map((s, idx) => (
+                <tr key={idx}>
+                  <td style={{ fontFamily: 'var(--font-code)', fontSize: '13px' }}>{s.id}</td>
+                  <td style={{ fontWeight: '500' }}>{s.name}</td>
+                  <td style={{ color: 'var(--text-muted)' }}>{s.email}</td>
+                  <td>{s.college}</td>
+                  <td>{s.department}</td>
+                  <td>{s.hod || 'Unassigned'}</td>
+                  <td>{s.trainer || 'Unassigned'}</td>
+                  <td style={{ color: s.registered ? '#10b981' : '#f59e0b', fontWeight: '600' }}>{s.registered ? 'Active' : (s.status === 'pending' ? 'Pending' : 'Whitelisted')}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    );
+  };
 
   const renderAssessments = () => (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
@@ -1291,6 +1439,9 @@ const AdminPortal = () => {
         <button onClick={() => setActiveTab('staff')} className="btn-cyber-outline" style={{ padding: '8px 16px', fontSize: '13px', background: activeTab === 'staff' ? 'rgba(0, 191, 255, 0.1)' : 'transparent' }}>
           Staff Accounts
         </button>
+        <button onClick={() => setActiveTab('students')} className="btn-cyber-outline" style={{ padding: '8px 16px', fontSize: '13px', background: activeTab === 'students' ? 'rgba(0, 191, 255, 0.1)' : 'transparent' }}>
+          Student Management
+        </button>
         <button onClick={() => setActiveTab('assessments')} className="btn-cyber-outline" style={{ padding: '8px 16px', fontSize: '13px', background: activeTab === 'assessments' ? 'rgba(0, 191, 255, 0.1)' : 'transparent' }}>
           Assessments Header
         </button>
@@ -1464,6 +1615,7 @@ const AdminPortal = () => {
       )}
 
       {activeTab === 'staff' && renderStaff()}
+      {activeTab === 'students' && renderStudentManagement()}
       {activeTab === 'assessments' && renderAssessments()}
       {activeTab === 'addquiz' && renderAddQuiz()}
       {activeTab === 'addcoding' && renderAddCoding()}

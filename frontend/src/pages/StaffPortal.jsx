@@ -4,7 +4,7 @@ import BulkUpload from '../components/BulkUpload';
 import { Users, Plus, FileText, ClipboardList, Code2, CheckCircle2, Upload, BookOpen, HelpCircle, Lock, Unlock } from 'lucide-react';
 
 const StaffPortal = ({ mode }) => {
-  const { students, departments, modules, isOnline, currentUser, fetchBackendData } = useContext(AssessmentContext);
+  const { students, departments, modules, setModules, isOnline, currentUser, fetchBackendData } = useContext(AssessmentContext);
   const [activeTab, setActiveTab] = useState(mode || 'directory');
   const [selectedDept, setSelectedDept] = useState(
     currentUser?.department || (departments[0]?.departmentName || '')
@@ -69,6 +69,10 @@ const StaffPortal = ({ mode }) => {
   const [quizOptC, setQuizOptC] = useState('');
   const [quizOptD, setQuizOptD] = useState('');
   const [quizAns, setQuizAns] = useState('');
+  const [quizModule, setQuizModule] = useState('');
+  const [customQuizModule, setCustomQuizModule] = useState('');
+  const [newModuleName, setNewModuleName] = useState('');
+  const [newModuleDept, setNewModuleDept] = useState(currentUser?.department || selectedDept || departments[0]?.departmentName || '');
 
   // Add Coding Question States
   const [codeTitle, setCodeTitle] = useState('');
@@ -94,6 +98,26 @@ const StaffPortal = ({ mode }) => {
       } catch (e) { console.error(e); }
     }
   };
+
+  useEffect(() => {
+    if (selectedDept) {
+      setNewModuleDept(selectedDept);
+    }
+  }, [selectedDept]);
+
+  useEffect(() => {
+    if (modules && modules.length > 0) {
+      const firstModuleName = modules[0].moduleName || modules[0].title || modules[0].moduleId || modules[0].name || 'General';
+      if (!quizModule) setQuizModule(firstModuleName);
+      if (!codeModule || codeModule === 'Module 1') setCodeModule(firstModuleName);
+    }
+  }, [modules, quizModule, codeModule]);
+
+  useEffect(() => {
+    if (!quizModule && modules && modules.length > 0) {
+      setQuizModule(modules[0].moduleName || modules[0].moduleId || 'General');
+    }
+  }, [modules, quizModule]);
 
   const fetchSubmissions = async () => {
     if (isOnline) {
@@ -172,6 +196,26 @@ const StaffPortal = ({ mode }) => {
     setKeysLoading(false);
   };
 
+  const selectedDeptObj = departments.find(d => d.departmentName === selectedDept || d.departmentId === selectedDept);
+  const filteredModules = Array.isArray(modules)
+    ? modules.filter(m => {
+        const moduleDept = m.departmentId || m.departmentName || m.department || '';
+        return selectedDeptObj
+          ? moduleDept === selectedDeptObj.departmentId || moduleDept === selectedDeptObj.departmentName || moduleDept === selectedDeptObj.department
+          : selectedDept
+            ? moduleDept === selectedDept
+            : true;
+      })
+    : [];
+
+  useEffect(() => {
+    if (filteredModules.length > 0) {
+      const defaultModuleName = filteredModules[0].moduleName || filteredModules[0].moduleId || filteredModules[0].title || 'General';
+      if (!quizModule) setQuizModule(defaultModuleName);
+      if (!codeModule || codeModule === 'Module 1') setCodeModule(defaultModuleName);
+    }
+  }, [filteredModules, quizModule, codeModule]);
+
   useEffect(() => {
     if (activeTab === 'keys') {
       loadAnswerKeys();
@@ -186,8 +230,9 @@ const StaffPortal = ({ mode }) => {
   // Quiz Question submission
   const handleAddQuizQuestion = async (e) => {
     e.preventDefault();
-    if (!selectedAssessmentId || !quizQ || !quizOptA || !quizOptB || !quizAns) {
-      return alert("Please fill in the question, first two options, and correct answer.");
+    const selectedModule = quizModule === 'Other' ? customQuizModule.trim() : quizModule;
+    if (!selectedAssessmentId || !quizQ || !quizOptA || !quizOptB || !quizAns || !selectedModule) {
+      return alert("Please fill in the question, first two options, correct answer, and select or enter a module.");
     }
 
     const options = [quizOptA, quizOptB];
@@ -203,18 +248,21 @@ const StaffPortal = ({ mode }) => {
             assessmentId: selectedAssessmentId,
             question: quizQ,
             options,
-            answer: quizAns
+            answer: quizAns,
+            module: selectedModule
           })
         });
         const data = await res.json();
         if (data.success) {
           alert("MCQ Question added successfully!");
           setQuizQ(''); setQuizOptA(''); setQuizOptB(''); setQuizOptC(''); setQuizOptD(''); setQuizAns('');
+          setCustomQuizModule('');
         }
       } catch (e) { alert("Error connecting to server."); }
     } else {
-      alert("Offline Sandbox: Question saved to mock state (will not persist to DB).");
+      alert("Offline Sandbox: Question saved to mock state (will not persist to DB). Module: " + selectedModule);
       setQuizQ(''); setQuizOptA(''); setQuizOptB(''); setQuizOptC(''); setQuizOptD(''); setQuizAns('');
+      setCustomQuizModule('');
     }
   };
 
@@ -222,15 +270,14 @@ const StaffPortal = ({ mode }) => {
   const handleAddCodingQuestion = async (e) => {
     e.preventDefault();
     const validTestCases = testCases.filter(tc => tc.input.trim() !== '' && tc.output.trim() !== '');
-    if (!codeTitle || !codeDesc || validTestCases.length === 0) {
-      return alert("Please enter title, description, and at least one valid test case.");
+    const selectedModule = codeModule === 'Other' ? customModule.trim() : codeModule;
+    if (!codeTitle || !codeDesc || validTestCases.length === 0 || !selectedModule) {
+      return alert("Please enter title, description, valid test case(s), and select or enter a module.");
     }
-
-    const selectedModule = codeModule === 'Other' ? customModule : codeModule;
 
     if (isOnline) {
       try {
-        const res = await fetch('http://localhost:5000/api/trainer/questions/coding', {
+        const res = await fetch(`${API_BASE_URL}/trainer/questions/coding`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -252,6 +299,28 @@ const StaffPortal = ({ mode }) => {
       alert(`Offline Sandbox: Coding question added under ${selectedModule} to mock state.`);
       setCodeTitle(''); setCodeDesc(''); setTestCases([{ input: '', output: '' }]); setCustomModule('');
     }
+  };
+
+  const handleCreateModule = async (e) => {
+    e.preventDefault();
+    const deptName = newModuleDept || selectedDept || currentUser?.department || departments[0]?.departmentName || '';
+    const moduleName = newModuleName.trim();
+    if (!moduleName) {
+      return alert('Enter a module name before adding it.');
+    }
+
+    const newModId = `MOD${Date.now().toString().slice(-5)}`;
+    const newModule = {
+      moduleId: newModId,
+      moduleName,
+      departmentId: deptName,
+      departmentName: deptName,
+      createdBy: currentUser?.name || 'Staff Portal'
+    };
+
+    setModules(prev => Array.isArray(prev) ? [...prev, newModule] : [newModule]);
+    alert('Module added locally. You can now assign it to a question in this department.');
+    setNewModuleName('');
   };
 
   const renderDirectory = () => (
@@ -394,16 +463,68 @@ const StaffPortal = ({ mode }) => {
     <div className="glass-panel" style={{ padding: '24px' }}>
       <h2 style={{ fontSize: '18px', fontWeight: 'bold', marginBottom: '20px' }}>Upload MCQ Quiz Question</h2>
       <form onSubmit={handleAddQuizQuestion} style={{ display: 'flex', flexDirection: 'column', gap: '15px', maxWidth: '600px' }}>
-        <div>
-          <label className="cyber-label">Select Associated Quiz Assessment</label>
-          <select className="cyber-select" value={selectedAssessmentId} onChange={(e) => setSelectedAssessmentId(e.target.value)}>
-            {assessments.map((a, i) => (
-              <option key={i} value={a.assessmentId}>{a.title} ({a.assessmentId})</option>
-            ))}
-            {assessments.length === 0 && (
-              <option value="ASM001">Java Fundamentals Quiz (ASM001)</option>
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '15px' }}>
+          <div>
+            <label className="cyber-label">Select Associated Quiz Assessment</label>
+            <select className="cyber-select" value={selectedAssessmentId} onChange={(e) => setSelectedAssessmentId(e.target.value)}>
+              {assessments.map((a, i) => (
+                <option key={i} value={a.assessmentId}>{a.title} ({a.assessmentId})</option>
+              ))}
+              {assessments.length === 0 && (
+                <option value="ASM001">Java Fundamentals Quiz (ASM001)</option>
+              )}
+            </select>
+          </div>
+          <div>
+            <label className="cyber-label">Module Assignment</label>
+            <select className="cyber-select" value={quizModule} onChange={(e) => setQuizModule(e.target.value)}>
+              {filteredModules.length > 0 ? filteredModules.map((m, i) => (
+                <option key={i} value={m.moduleName || m.moduleId || m.title || `module-${i}`}>
+                  {m.moduleName || m.moduleId || m.title}
+                </option>
+              )) : (
+                <>
+                  <option value="Java Fundamentals">Java Fundamentals</option>
+                  <option value="Control Flow">Control Flow</option>
+                  <option value="Data Structures">Data Structures</option>
+                </>
+              )}
+              <option value="Other">Other (manual)</option>
+            </select>
+            {filteredModules.length === 0 && (
+              <p style={{ marginTop: '8px', color: 'var(--text-muted)', fontSize: '12px' }}>
+                No modules found for the selected department. Create one below or choose Other to assign manually.
+              </p>
             )}
-          </select>
+          </div>
+        </div>
+
+        {quizModule === 'Other' && (
+          <div>
+            <label className="cyber-label">Custom Module Name</label>
+            <input type="text" placeholder="e.g. Recursion" className="cyber-input" value={customQuizModule} onChange={(e) => setCustomQuizModule(e.target.value)} />
+          </div>
+        )}
+
+        <div style={{ border: '1px solid rgba(255,255,255,0.08)', padding: '16px', borderRadius: '12px', background: 'rgba(255,255,255,0.02)' }}>
+          <h3 style={{ fontSize: '14px', fontWeight: '700', marginBottom: '12px' }}>Create a new department module</h3>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '15px' }}>
+            <div>
+              <label className="cyber-label">Module Name</label>
+              <input type="text" placeholder="e.g. Object Oriented Programming" className="cyber-input" value={newModuleName} onChange={(e) => setNewModuleName(e.target.value)} />
+            </div>
+            <div>
+              <label className="cyber-label">Department</label>
+              <select className="cyber-select" value={newModuleDept} onChange={(e) => setNewModuleDept(e.target.value)}>
+                {departments.map((d, idx) => (
+                  <option key={idx} value={d.departmentName || d.departmentId}>{d.departmentName || d.departmentId}</option>
+                ))}
+              </select>
+            </div>
+          </div>
+          <button type="button" onClick={handleCreateModule} className="btn-cyber-outline" style={{ marginTop: '15px', width: 'fit-content' }}>
+            Add Module
+          </button>
         </div>
 
         <div>
@@ -444,7 +565,6 @@ const StaffPortal = ({ mode }) => {
     <div className="glass-panel" style={{ padding: '24px' }}>
       <h2 style={{ fontSize: '18px', fontWeight: 'bold', marginBottom: '20px' }}>Upload Coding Challenge Problem</h2>
       <form onSubmit={handleAddCodingQuestion} style={{ display: 'flex', flexDirection: 'column', gap: '20px', maxWidth: '800px' }}>
-        
         <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: '15px' }}>
           <div>
             <label className="cyber-label">Challenge Title</label>
@@ -453,8 +573,10 @@ const StaffPortal = ({ mode }) => {
           <div>
             <label className="cyber-label">Module Selection</label>
             <select className="cyber-select" value={codeModule} onChange={(e) => setCodeModule(e.target.value)}>
-              {modules?.length > 0 ? modules.map(m => (
-                <option key={m.moduleId || m.moduleName} value={m.moduleName}>{m.moduleName}</option>
+              {filteredModules.length > 0 ? filteredModules.map(m => (
+                <option key={m.moduleId || m.moduleName || m.title} value={m.moduleName || m.moduleId || m.title}>
+                  {m.moduleName || m.title || m.moduleId}
+                </option>
               )) : (
                 <>
                   <option value="Module 1">Module 1</option>
@@ -464,6 +586,11 @@ const StaffPortal = ({ mode }) => {
               )}
               <option value="Other">Other (Manual Entry)</option>
             </select>
+            {filteredModules.length === 0 && (
+              <p style={{ marginTop: '8px', color: 'var(--text-muted)', fontSize: '12px' }}>
+                No modules are registered for this department, so please enter one manually.
+              </p>
+            )}
           </div>
         </div>
 
