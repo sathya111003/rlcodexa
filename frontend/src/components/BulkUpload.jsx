@@ -2,7 +2,7 @@ import React, { useState, useEffect, useContext } from 'react';
 import { AssessmentContext, API_BASE_URL } from '../context/AssessmentContext';
 import { Upload, FileText, CheckCircle, AlertCircle, X, HelpCircle, Code2 } from 'lucide-react';
 import './BulkUpload.css';
-import { DB_MODULES } from '../pages/DatabaseSQL';
+import { DB_SQL_MODULES } from '../data/databaseSQL';
 import { CF_MODULES } from '../data/computerFundamentals';
 import { CODING_LANGUAGES, PYTHON_MODULES, JAVA_MODULES, SQL_MODULES, DSA_MODULES } from '../data/codingModules';
 import { APTITUDE_MODULES } from '../data/aptitude';
@@ -359,7 +359,7 @@ const BulkUpload = ({ onComplete }) => {
                   let options = [];
                   if (sel === 'Aptitude') options = APTITUDE_MODULES.map(normalizeModule);
                   else if (sel === 'Coding MCQ') options = [];
-                  else if (sel === 'Database & SQL') options = DB_MODULES.map(normalizeModule);
+                  else if (sel === 'Database & SQL') options = DB_SQL_MODULES.map(normalizeModule);
                   else if (sel === 'Computer Fundamentals') options = CF_MODULES.map(normalizeModule);
                   setModuleOptions(options);
                 }}
