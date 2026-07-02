@@ -4,6 +4,7 @@ import SecureMonitor from '../components/SecureMonitor';
 import { Play, Send, Clock, Terminal, Sparkles, ShieldAlert, ArrowLeft, Code2 } from 'lucide-react';
 import Editor from '@monaco-editor/react';
 import { CODING_LANGUAGES } from '../data/codingModules';
+import pythonLogo from '../assets/python-logo.svg';
 
 const getDefaultTemplate = (language, question) => {
   if (question?.templates && question.templates[language]) {
@@ -45,6 +46,16 @@ const Coding = ({ setCurrentPage }) => {
     () => selectedSubModule?.questions || [],
     [selectedSubModule]
   );
+
+  const groupedQuestions = useMemo(() => {
+    const groups = {};
+    activeQuestions.forEach((q, idx) => {
+      const g = q.group || 'General';
+      if (!groups[g]) groups[g] = [];
+      groups[g].push({ ...q, originalIndex: idx });
+    });
+    return Object.entries(groups);
+  }, [activeQuestions]);
 
   const requestCodingFullscreen = useCallback(() => {
     // Fullscreen disabled
@@ -239,7 +250,11 @@ const Coding = ({ setCurrentPage }) => {
                 addActivityLog(currentUser?.name, "student", "CODING_LANGUAGE", `Selected language: ${lang.title}`);
               }}
             >
-              <div style={{ fontSize: '36px', marginBottom: '12px' }}>{lang.icon}</div>
+              <div style={{ fontSize: '36px', marginBottom: '12px' }}>
+                {lang.icon === 'python-logo' ? (
+                  <img src={pythonLogo} alt="Python" style={{ width: '36px', height: '36px' }} />
+                ) : lang.icon}
+              </div>
               <h3 style={{ fontSize: '18px', fontWeight: '700', marginBottom: '8px' }}>{lang.title}</h3>
               <p style={{ color: 'var(--text-muted)', fontSize: '13px', lineHeight: '1.5', marginBottom: '12px' }}>
                 {lang.description}
@@ -383,32 +398,44 @@ const Coding = ({ setCurrentPage }) => {
         {/* Left question sidebar */}
         <div className="glass-panel" style={{ padding: '14px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
           <div className="cyber-badge" style={{ fontSize: '10px' }}>CHALLENGES</div>
-          {activeQuestions.map((q, idx) => {
-            const isSelected = activeQuestionIdx === idx;
-            const status = testStatus[idx];
-            return (
-              <button
-                key={q.id}
-                onClick={() => setActiveQuestionIdx(idx)}
-                style={{
-                  width: '100%', padding: '10px 12px',
-                  background: isSelected ? 'rgba(0,191,255,0.08)' : 'rgba(15,23,42,0.4)',
-                  border: '1px solid', borderRadius: '6px',
-                  borderColor: isSelected ? 'var(--primary-blue)' : 'var(--border-color)',
-                  color: '#fff', cursor: 'pointer', textAlign: 'left',
-                  fontSize: '12px', fontWeight: isSelected ? 'bold' : 'normal',
-                  display: 'flex', justifyContent: 'space-between', alignItems: 'center'
-                }}
-              >
-                <span>{idx + 1}. {q.title}</span>
-                {status?.hasRun && (
-                  <span style={{ color: status.passed === 3 ? '#10b981' : '#f59e0b', fontSize: '10px', fontWeight: 'bold' }}>
-                    {status.passed}/3
-                  </span>
-                )}
-              </button>
-            );
-          })}
+          {groupedQuestions.map(([groupName, questions]) => (
+            <React.Fragment key={groupName}>
+              <div style={{
+                padding: '6px 0 4px', marginTop: '4px',
+                fontSize: '10px', fontWeight: 'bold',
+                color: 'var(--secondary-cyan)',
+                borderBottom: '1px solid rgba(0,191,255,0.15)',
+                letterSpacing: '0.5px'
+              }}>
+                {groupName}
+              </div>
+              {questions.map(({ originalIndex, ...q }) => {
+                const idx = originalIndex;
+                const isSelected = activeQuestionIdx === idx;
+                const status = testStatus[idx];
+                return (
+                  <button
+                    key={q.id}
+                    onClick={() => setActiveQuestionIdx(idx)}
+                    style={{
+                      width: '100%', padding: '10px 12px',
+                      background: isSelected ? 'rgba(0,191,255,0.08)' : 'rgba(15,23,42,0.4)',
+                      border: '1px solid', borderRadius: '6px',
+                      borderColor: isSelected ? 'var(--primary-blue)' : 'var(--border-color)',
+                      color: '#fff', cursor: 'pointer', textAlign: 'left',
+                      fontSize: '12px', fontWeight: isSelected ? 'bold' : 'normal',
+                      display: 'flex', justifyContent: 'space-between', alignItems: 'center'
+                    }}
+                  >
+                    <span>{idx + 1}. {q.title}</span>
+                    <span style={{ color: status?.passed === 3 ? '#10b981' : '#f59e0b', fontSize: '10px', fontWeight: 'bold' }}>
+                      {status?.hasRun ? `${status.passed}/3` : '0/3'}
+                    </span>
+                  </button>
+                );
+              })}
+            </React.Fragment>
+          ))}
           <div style={{ marginTop: 'auto', padding: '10px', background: 'rgba(239, 68, 68, 0.05)', border: '1px solid rgba(239,68,68,0.2)', borderRadius: '6px', fontSize: '10px', color: 'var(--text-muted)' }}>
             <div style={{ display: 'flex', gap: '4px', alignItems: 'center', color: '#ef4444', fontWeight: 'bold', marginBottom: '4px' }}>
               <ShieldAlert size={10} /> Proctor

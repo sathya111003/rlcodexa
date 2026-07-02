@@ -1,4 +1,7 @@
+import { loopsModule } from './pythonLoops';
+
 export const PYTHON_MODULES = [
+  loopsModule,
   {
     id: 'variables-data-types',
     title: 'Variables and Data Types',
@@ -2010,7 +2013,7 @@ export const CODING_LANGUAGES = [
   {
     id: 'python',
     title: 'Python',
-    icon: '🐍',
+    icon: 'python-logo',
     description: 'Python is a high-level, interpreted programming language known for its readability and versatility. Practice Python fundamentals from variables to exception handling.',
     color: '#3776AB',
     modules: PYTHON_MODULES
