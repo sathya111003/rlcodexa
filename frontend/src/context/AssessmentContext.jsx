@@ -127,11 +127,96 @@ export const AssessmentProvider = ({ children }) => {
       const semesterData = await fetchSemesters();
       setSemesters(semesterData);
 
-      const moduleData = await fetchModules();
+      let moduleData = await fetchModules();
+      // Merge locally created modules (offline edits) if present
+      try {
+        const localMods = JSON.parse(localStorage.getItem('codegate_v2_modules') || '[]');
+        if (Array.isArray(localMods) && localMods.length > 0) {
+          // Avoid duplicates by moduleId/moduleName
+          const existingKeys = new Set((moduleData || []).map(m => m.moduleId || m.id || m.moduleName || m.title));
+          const merged = [...(moduleData || [])];
+          localMods.forEach(lm => {
+            const key = lm.moduleId || lm.id || lm.moduleName || lm.title;
+            if (!existingKeys.has(key)) merged.push(lm);
+          });
+          moduleData = merged;
+        }
+      } catch (e) {
+        // ignore local merge failures
+      }
       setModules(moduleData);
     } catch (error) {
       console.error("Error loading backend data:", error);
     }
+  };
+
+  // Add a module (online attempts backend, falls back to local storage)
+  const addModule = async (moduleObj) => {
+    if (isOnline) {
+      try {
+        const res = await fetch(`${API_BASE_URL}/trainer/modules`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(moduleObj)
+        });
+        const data = await res.json();
+        if (data && data.success) {
+          await fetchBackendData();
+          return { success: true, data };
+        }
+      } catch (e) {
+        console.warn('Could not persist module to backend, saving locally.', e);
+      }
+    }
+    // Offline or failed: save locally and update state
+    try {
+      setModules(prev => Array.isArray(prev) ? [...prev, moduleObj] : [moduleObj]);
+      const existing = JSON.parse(localStorage.getItem('codegate_v2_modules') || '[]');
+      localStorage.setItem('codegate_v2_modules', JSON.stringify([...(Array.isArray(existing) ? existing : []), moduleObj]));
+      return { success: true, offline: true };
+    } catch (e) {
+      return { success: false, message: e.message };
+    }
+  };
+
+  // Add a sub-module or group to an existing module
+  const addSubModule = async (moduleKey, subModuleObj) => {
+    // moduleKey may be moduleId or moduleName
+    setModules(prev => {
+      if (!Array.isArray(prev)) return prev;
+      return prev.map(m => {
+        const key = m.moduleId || m.id || m.moduleName || m.title;
+        if (key !== moduleKey) return m;
+        const copy = { ...m };
+        if (!copy.subModules) copy.subModules = [];
+        copy.subModules = [...copy.subModules, subModuleObj];
+        return copy;
+      });
+    });
+    // Persist locally
+    try {
+      const existing = JSON.parse(localStorage.getItem('codegate_v2_modules') || '[]');
+      const updated = Array.isArray(existing) ? existing.map(m => {
+        const key = m.moduleId || m.id || m.moduleName || m.title;
+        if (key !== moduleKey) return m;
+        const copy = { ...m };
+        if (!copy.subModules) copy.subModules = [];
+        copy.subModules = [...copy.subModules, subModuleObj];
+        return copy;
+      }) : existing;
+      localStorage.setItem('codegate_v2_modules', JSON.stringify(updated));
+    } catch (e) {
+      // ignore
+    }
+    // Attempt to persist to backend if online
+    if (isOnline) {
+      try {
+        await fetch(`${API_BASE_URL}/trainer/modules/${encodeURIComponent(moduleKey)}/submodules`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(subModuleObj)
+        });
+      } catch (e) { /* ignore backend failures */ }
+    }
+    return { success: true };
   };
 
   useEffect(() => {

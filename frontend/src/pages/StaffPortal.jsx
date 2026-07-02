@@ -4,7 +4,7 @@ import BulkUpload from '../components/BulkUpload';
 import { Users, Plus, FileText, ClipboardList, Code2, CheckCircle2, Upload, BookOpen, HelpCircle, Lock, Unlock } from 'lucide-react';
 
 const StaffPortal = ({ mode }) => {
-  const { students, departments, modules, setModules, isOnline, currentUser, fetchBackendData } = useContext(AssessmentContext);
+  const { students, departments, modules, setModules, isOnline, currentUser, fetchBackendData, addModule, addSubModule } = useContext(AssessmentContext);
   const [activeTab, setActiveTab] = useState(mode || 'directory');
   const [selectedDept, setSelectedDept] = useState(
     currentUser?.department || (departments[0]?.departmentName || '')
@@ -73,6 +73,12 @@ const StaffPortal = ({ mode }) => {
   const [customQuizModule, setCustomQuizModule] = useState('');
   const [newModuleName, setNewModuleName] = useState('');
   const [newModuleDept, setNewModuleDept] = useState(currentUser?.department || selectedDept || departments[0]?.departmentName || '');
+
+  // New Sub-module / Group creation states
+  const [newSubModuleName, setNewSubModuleName] = useState('');
+  const [newSubIsGrouped, setNewSubIsGrouped] = useState(false);
+  const [newSubGroups, setNewSubGroups] = useState(1);
+  const [newSubQsPerGroup, setNewSubQsPerGroup] = useState(5);
 
   // Add Coding Question States
   const [codeTitle, setCodeTitle] = useState('');
@@ -318,9 +324,79 @@ const StaffPortal = ({ mode }) => {
       createdBy: currentUser?.name || 'Staff Portal'
     };
 
-    setModules(prev => Array.isArray(prev) ? [...prev, newModule] : [newModule]);
-    alert('Module added locally. You can now assign it to a question in this department.');
+    try {
+      const res = await addModule(newModule);
+      if (res && res.success) {
+        alert('Module added.');
+      } else {
+        alert('Module added locally.');
+      }
+    } catch (e) {
+      setModules(prev => Array.isArray(prev) ? [...prev, newModule] : [newModule]);
+      alert('Module added locally.');
+    }
     setNewModuleName('');
+  };
+
+  const handleCreateSubModule = async (e) => {
+    e.preventDefault();
+    const parentModuleId = quizModule === 'Other' ? null : (filteredModules[0] ? (filteredModules.find(m => (m.moduleName || m.moduleId || m.title) === quizModule) || {}).moduleId : null);
+    const parentModule = filteredModules.find(m => (m.moduleName || m.moduleId || m.title) === quizModule);
+    const targetModule = parentModule || (filteredModules.length > 0 ? filteredModules[0] : null);
+    if (!targetModule) {
+      return alert('Select an existing module to attach sub-module to, or create a module first.');
+    }
+    const name = newSubModuleName.trim();
+    if (!name) return alert('Enter a sub-module name.');
+
+    const makeQuestions = (count) => {
+      const qs = [];
+      for (let i = 1; i <= count; i++) {
+        qs.push({ q: `Placeholder question ${i} for ${name}`, options: ['A','B','C','D'], answer: 0 });
+      }
+      return qs;
+    };
+
+    const newSub = {};
+    if (newSubIsGrouped) {
+      const groups = [];
+      for (let g = 1; g <= Number(newSubGroups || 1); g++) {
+        groups.push({ id: `${targetModule.moduleId || targetModule.id}-sub-${Date.now().toString().slice(-5)}-${g}`, title: `Group ${g}`, questions: makeQuestions(Number(newSubQsPerGroup || 5)) });
+      }
+      newSub.id = `${targetModule.moduleId || targetModule.id}-sub-${Date.now().toString().slice(-5)}`;
+      newSub.title = name;
+      newSub.groups = groups;
+    } else {
+      newSub.id = `${targetModule.moduleId || targetModule.id}-sub-${Date.now().toString().slice(-5)}`;
+      newSub.title = name;
+      newSub.questions = makeQuestions(Number(newSubQsPerGroup || 5));
+    }
+
+    // Attach via context helper
+    const moduleKey = targetModule.moduleId || targetModule.id || targetModule.moduleName || targetModule.title;
+    try {
+      await addSubModule(moduleKey, newSub);
+      alert('Sub-module/group created and attached to module.');
+    } catch (e) {
+      // fallback: local update
+      setModules(prev => {
+        if (!Array.isArray(prev)) return prev;
+        return prev.map(m => {
+          const match = (m.moduleId || m.id || m.moduleName || m.title) === (targetModule.moduleId || targetModule.id || targetModule.moduleName || targetModule.title);
+          if (!match) return m;
+          const copy = { ...m };
+          if (!copy.subModules) copy.subModules = [];
+          copy.subModules = [...copy.subModules, newSub];
+          return copy;
+        });
+      });
+      alert('Sub-module/group created locally and attached to module.');
+    }
+
+    setNewSubModuleName('');
+    setNewSubIsGrouped(false);
+    setNewSubGroups(1);
+    setNewSubQsPerGroup(5);
   };
 
   const renderDirectory = () => (
@@ -525,6 +601,48 @@ const StaffPortal = ({ mode }) => {
           <button type="button" onClick={handleCreateModule} className="btn-cyber-outline" style={{ marginTop: '15px', width: 'fit-content' }}>
             Add Module
           </button>
+          
+          <div style={{ marginTop: '18px', borderTop: '1px dashed rgba(255,255,255,0.04)', paddingTop: '16px' }}>
+            <h4 style={{ fontSize: '13px', fontWeight: '700', marginBottom: '8px' }}>Create Sub-Module / Group</h4>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+              <div>
+                <label className="cyber-label">Attach To Module</label>
+                <select className="cyber-select" value={quizModule} onChange={(e) => setQuizModule(e.target.value)}>
+                  {filteredModules.length > 0 ? filteredModules.map((m, i) => (
+                    <option key={i} value={m.moduleName || m.moduleId || m.title || `module-${i}`}>
+                      {m.moduleName || m.moduleId || m.title}
+                    </option>
+                  )) : (
+                    <option value="">No modules available</option>
+                  )}
+                </select>
+              </div>
+              <div>
+                <label className="cyber-label">Sub-Module Name</label>
+                <input type="text" className="cyber-input" value={newSubModuleName} onChange={(e) => setNewSubModuleName(e.target.value)} placeholder="e.g. Basics & Properties" />
+              </div>
+            </div>
+            <div style={{ display: 'flex', gap: '12px', marginTop: '12px', alignItems: 'center' }}>
+              <label style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <input type="checkbox" checked={newSubIsGrouped} onChange={(e) => setNewSubIsGrouped(e.target.checked)} />
+                <span style={{ fontSize: '13px' }}>Create as grouped sub-module (multiple topic groups)</span>
+              </label>
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', marginTop: '12px' }}>
+              <div>
+                <label className="cyber-label">Groups (if grouped)</label>
+                <input type="number" min={1} className="cyber-input" value={newSubGroups} onChange={(e) => setNewSubGroups(Number(e.target.value))} />
+              </div>
+              <div>
+                <label className="cyber-label">Questions per group / sub-module</label>
+                <input type="number" min={1} className="cyber-input" value={newSubQsPerGroup} onChange={(e) => setNewSubQsPerGroup(Number(e.target.value))} />
+              </div>
+            </div>
+            <div style={{ marginTop: '12px' }}>
+              <button type="button" onClick={handleCreateSubModule} className="btn-cyber-outline">Create Sub-Module / Groups</button>
+            </div>
+          </div>
+
         </div>
 
         <div>
