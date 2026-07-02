@@ -13,7 +13,8 @@ import {
   Users,
   Compass,
   FileCheck,
-  ClipboardList
+  ClipboardList,
+  Trophy
 } from 'lucide-react';
 
 const Sidebar = ({ currentPage, setCurrentPage }) => {
@@ -30,6 +31,7 @@ const Sidebar = ({ currentPage, setCurrentPage }) => {
           { id: 'quizhub', label: 'Quiz', icon: HelpCircle },
           { id: 'coding', label: 'Code Arena', icon: Code2, disabled: false, badge: currentUser.completedCoding ? 'Done' : 'Active' },
           { id: 'evaluation', label: 'My Analytics', icon: Award },
+          { id: 'leaderboard', label: 'Leaderboard', icon: Trophy },
           { id: 'certificate', label: 'Certificate', icon: FileCheck, disabled: !certActive, badge: certActive ? 'Ready' : 'Locked' }
         ];
       case 'staff':

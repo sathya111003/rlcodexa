@@ -10,6 +10,7 @@ import Quiz from './pages/Quiz';
 import Coding from './pages/Coding';
 import Evaluation from './pages/Evaluation';
 import Certificate from './pages/Certificate';
+import Leaderboard from './pages/Leaderboard';
 import StaffPortal from './pages/StaffPortal';
 import HodPortal from './pages/HodPortal';
 import AdminPortal from './pages/AdminPortal';
@@ -62,6 +63,8 @@ const MainAppContent = () => {
         return <Coding setCurrentPage={setCurrentPage} />;
       case 'evaluation':
         return <Evaluation />;
+      case 'leaderboard':
+        return <Leaderboard setCurrentPage={setCurrentPage} />;
       case 'certificate':
         return <Certificate />;
       

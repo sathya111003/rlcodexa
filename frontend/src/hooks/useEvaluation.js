@@ -4,63 +4,103 @@ import { APTITUDE_MODULES } from '../data/aptitude';
 import { CODING_MCQ_MODULES } from '../data/codingMCQ';
 import { DB_SQL_MODULES } from '../data/databaseSQL';
 import { CF_MODULES } from '../data/computerFundamentals';
+import { CODING_LANGUAGES } from '../data/codingModules';
 
 export function useEvaluation() {
   const { currentUser, students, completedModules } = useContext(AssessmentContext);
   const [activeTab, setActiveTab] = useState('personal'); // 'personal' or 'cohort'
-  const [expandedCategory, setExpandedCategory] = useState('aptitude'); // 'aptitude', 'coding_mcq', 'database_sql', 'computer_fundamentals'
+  const [expandedCategory, setExpandedCategory] = useState('aptitude'); // 'aptitude', 'coding_mcq', 'database_sql', 'computer_fundamentals', 'coding_sandbox'
 
-  // Flatten and join completions helper
-  const getFlatModulesList = (modulesList, type) => {
-    const list = [];
-    if (!Array.isArray(modulesList)) return list;
+  // Hierarchical completion mapper
+  const getGroupedModuleCompletions = (modulesList, type) => {
+    if (!Array.isArray(modulesList)) return [];
 
-    modulesList.forEach(m => {
-      if (!m.subModules) return;
-      m.subModules.forEach(sm => {
-        if (sm.groups) {
-          sm.groups.forEach(g => {
-            const completionKey = `${type}_${g.id}`;
+    return modulesList.map(m => {
+      const subCompletions = [];
+      
+      if (m.subModules) {
+        m.subModules.forEach(sm => {
+          if (sm.groups) {
+            sm.groups.forEach(g => {
+              const completionKey = `${type}_${g.id}`;
+              const compl = completedModules[completionKey];
+              subCompletions.push({
+                id: g.id,
+                title: g.title,
+                completed: !!compl,
+                score: compl ? compl.score : null,
+                date: compl ? compl.date : null
+              });
+            });
+          } else {
+            const completionKey = `${type}_${sm.id}`;
             const compl = completedModules[completionKey];
-            list.push({
-              id: g.id,
-              moduleName: m.moduleName,
-              title: `${m.moduleName} - ${g.title}`,
+            subCompletions.push({
+              id: sm.id,
+              title: sm.title,
               completed: !!compl,
               score: compl ? compl.score : null,
               date: compl ? compl.date : null
             });
-          });
-        } else {
-          const completionKey = `${type}_${sm.id}`;
-          const compl = completedModules[completionKey];
-          list.push({
-            id: sm.id,
-            moduleName: m.moduleName,
-            title: `${m.moduleName} - ${sm.title}`,
-            completed: !!compl,
-            score: compl ? compl.score : null,
-            date: compl ? compl.date : null
-          });
-        }
-      });
+          }
+        });
+      }
+
+      return {
+        id: m.id || m.title || m.moduleName,
+        moduleName: m.moduleName || m.title,
+        icon: m.icon || '📚',
+        subModules: subCompletions,
+        completedCount: subCompletions.filter(s => s.completed).length,
+        totalCount: subCompletions.length
+      };
     });
-    return list;
   };
 
-  // Compile module completion lists
-  const aptitudeList = useMemo(() => getFlatModulesList(APTITUDE_MODULES, 'aptitude'), [completedModules]);
-  const codingMcqList = useMemo(() => getFlatModulesList(CODING_MCQ_MODULES, 'coding_mcq'), [completedModules]);
-  const dbSqlList = useMemo(() => getFlatModulesList(DB_SQL_MODULES, 'database-sql'), [completedModules]);
-  const cfList = useMemo(() => getFlatModulesList(CF_MODULES, 'computer-fundamentals'), [completedModules]);
+  // Compile module completion structures
+  const aptitudeGrouped = useMemo(() => getGroupedModuleCompletions(APTITUDE_MODULES, 'aptitude'), [completedModules]);
+  const codingMcqGrouped = useMemo(() => getGroupedModuleCompletions(CODING_MCQ_MODULES, 'coding_mcq'), [completedModules]);
+  const dbSqlGrouped = useMemo(() => getGroupedModuleCompletions(DB_SQL_MODULES, 'database-sql'), [completedModules]);
+  const cfGrouped = useMemo(() => getGroupedModuleCompletions(CF_MODULES, 'computer-fundamentals'), [completedModules]);
 
-  // Counts
-  const aptitudeCompleted = useMemo(() => aptitudeList.filter(item => item.completed).length, [aptitudeList]);
-  const codingMcqCompleted = useMemo(() => codingMcqList.filter(item => item.completed).length, [codingMcqList]);
-  const dbSqlCompleted = useMemo(() => dbSqlList.filter(item => item.completed).length, [dbSqlList]);
-  const cfCompleted = useMemo(() => cfList.filter(item => item.completed).length, [cfList]);
+  // Coding Sandbox grouped modules across all languages
+  const codingSandboxGrouped = useMemo(() => {
+    const list = [];
+    CODING_LANGUAGES.forEach(lang => {
+      if (Array.isArray(lang.modules)) {
+        const grouped = getGroupedModuleCompletions(lang.modules, 'coding_sandbox');
+        grouped.forEach(m => {
+          list.push({
+            ...m,
+            id: `${lang.id}_${m.id}`,
+            moduleName: `${lang.title} - ${m.moduleName}`,
+            langColor: lang.color
+          });
+        });
+      }
+    });
+    return list;
+  }, [completedModules]);
 
-  // Scores and totals (for daily/saturday exams)
+  // Total progression helper
+  const getTotals = (groupedList) => {
+    let completed = 0;
+    let total = 0;
+    groupedList.forEach(m => {
+      completed += m.completedCount;
+      total += m.totalCount;
+    });
+    return { completed, total };
+  };
+
+  // Category counts
+  const aptitudeStats = useMemo(() => getTotals(aptitudeGrouped), [aptitudeGrouped]);
+  const codingMcqStats = useMemo(() => getTotals(codingMcqGrouped), [codingMcqGrouped]);
+  const dbSqlStats = useMemo(() => getTotals(dbSqlGrouped), [dbSqlGrouped]);
+  const cfStats = useMemo(() => getTotals(cfGrouped), [cfGrouped]);
+  const codingSandboxStats = useMemo(() => getTotals(codingSandboxGrouped), [codingSandboxGrouped]);
+
+  // Scores and exam totals (for daily/saturday exams)
   const qScore = currentUser?.completedQuiz ? currentUser.quizScore : 0;
   const cScore = currentUser?.completedCoding ? currentUser.codingScore : 0;
   const examTotalScore = qScore + cScore;
@@ -91,10 +131,11 @@ export function useEvaluation() {
   // Expanded list selector
   const getActiveDetailList = () => {
     switch (expandedCategory) {
-      case 'aptitude': return { title: 'Aptitude Modules Detail', list: aptitudeList };
-      case 'coding_mcq': return { title: 'Coding Fundamentals MCQ Detail', list: codingMcqList };
-      case 'database_sql': return { title: 'Database & SQL Modules Detail', list: dbSqlList };
-      case 'computer_fundamentals': return { title: 'Computer Fundamentals Detail', list: cfList };
+      case 'aptitude': return { title: 'Aptitude Modules Detail', list: aptitudeGrouped };
+      case 'coding_mcq': return { title: 'Coding Fundamentals MCQ Detail', list: codingMcqGrouped };
+      case 'database_sql': return { title: 'Database & SQL Modules Detail', list: dbSqlGrouped };
+      case 'computer_fundamentals': return { title: 'Computer Fundamentals Detail', list: cfGrouped };
+      case 'coding_sandbox': return { title: 'Coding Sandbox compiler Challenges', list: codingSandboxGrouped };
       default: return { title: 'Modules Detail', list: [] };
     }
   };
@@ -105,14 +146,16 @@ export function useEvaluation() {
     setActiveTab,
     expandedCategory,
     setExpandedCategory,
-    aptitudeCompleted,
-    aptitudeTotal: aptitudeList.length,
-    codingMcqCompleted,
-    codingMcqTotal: codingMcqList.length,
-    dbSqlCompleted,
-    dbSqlTotal: dbSqlList.length,
-    cfCompleted,
-    cfTotal: cfList.length,
+    aptitudeCompleted: aptitudeStats.completed,
+    aptitudeTotal: aptitudeStats.total,
+    codingMcqCompleted: codingMcqStats.completed,
+    codingMcqTotal: codingMcqStats.total,
+    dbSqlCompleted: dbSqlStats.completed,
+    dbSqlTotal: dbSqlStats.total,
+    cfCompleted: cfStats.completed,
+    cfTotal: cfStats.total,
+    codingSandboxCompleted: codingSandboxStats.completed,
+    codingSandboxTotal: codingSandboxStats.total,
     qScore,
     cScore,
     examTotalScore,

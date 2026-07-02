@@ -185,5 +185,25 @@ export const styles = {
     padding: '3px 8px',
     borderRadius: '6px',
     whiteSpace: 'nowrap'
+  },
+  twoColumnGrid: {
+    display: 'flex',
+    flexWrap: 'wrap',
+    gap: '20px',
+    width: '100%'
+  },
+  leftColumn: {
+    flex: '2.3',
+    minWidth: '320px',
+    display: 'flex',
+    flexDirection: 'column',
+    gap: '20px'
+  },
+  rightColumn: {
+    flex: '1',
+    minWidth: '280px',
+    display: 'flex',
+    flexDirection: 'column',
+    gap: '20px'
   }
 };
