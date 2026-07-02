@@ -91,7 +91,7 @@ const QuizHub = ({ setCurrentPage }) => {
         {assessments.map(item => {
           const Icon = item.icon;
           // Student role has free access to practice. Assessment role is locked down to trainer assignments.
-          const isUnlocked = currentUser.role !== 'assessment' || (currentUser.unlockedModules && currentUser.unlockedModules.includes(item.id));
+          const isUnlocked = true;
 
           return (
             <div

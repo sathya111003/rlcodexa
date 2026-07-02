@@ -70,7 +70,7 @@ const Quiz = ({ setCurrentPage }) => {
   const [globalTimer, setGlobalTimer] = useState(600); // 10 minutes
   const [minTimer, setMinTimer] = useState(10); // 10 seconds min timer
   const [quizFinished, setQuizFinished] = useState(false);
-  const [isFullscreen, setIsFullscreen] = useState(false);
+  const [isFullscreen, setIsFullscreen] = useState(true);
 
   // Load questions from database if online
   useEffect(() => {
@@ -104,15 +104,8 @@ const Quiz = ({ setCurrentPage }) => {
   }, [isOnline]);
 
   const requestFullScreen = useCallback(() => {
-    const el = quizRootRef.current || document.documentElement;
-    if (!el) return;
-    const launch = el.requestFullscreen || el.webkitRequestFullscreen || el.mozRequestFullScreen || el.msRequestFullscreen;
-    if (launch) {
-      launch.call(el).catch(() => {
-        addActivityLog(currentUser?.name || 'Student', 'student', 'FULLSCREEN_FAIL', 'Failed to enter fullscreen mode during quiz.');
-      });
-    }
-  }, [addActivityLog, currentUser]);
+    // Fullscreen disabled
+  }, []);
 
   useEffect(() => {
     if (!currentUser || currentUser.completedQuiz) {
@@ -121,25 +114,11 @@ const Quiz = ({ setCurrentPage }) => {
   }, []);
 
   useEffect(() => {
-    const updateFullscreenState = () => {
-      const active = !!(document.fullscreenElement || document.webkitFullscreenElement || document.mozFullScreenElement || document.msFullscreenElement);
-      setIsFullscreen(active);
-    };
-
-    updateFullscreenState();
-    document.addEventListener('fullscreenchange', updateFullscreenState);
-    document.addEventListener('webkitfullscreenchange', updateFullscreenState);
-
-    return () => {
-      document.removeEventListener('fullscreenchange', updateFullscreenState);
-      document.removeEventListener('webkitfullscreenchange', updateFullscreenState);
-    };
+    // Fullscreen listener disabled
   }, []);
 
   useEffect(() => {
-    if (!quizFinished && !isFullscreen) {
-      requestFullScreen();
-    }
+    // Fullscreen auto-request disabled
   }, [quizFinished, isFullscreen, requestFullScreen]);
 
   // Global countdown
@@ -230,21 +209,6 @@ const Quiz = ({ setCurrentPage }) => {
   return (
     <div ref={quizRootRef} style={{ position: 'relative', minHeight: 'calc(100vh - 60px)' }}>
       <SecureMonitor active={!quizFinished} />
-      {!quizFinished && !isFullscreen && (
-        <div className="glass-panel" style={{ marginBottom: '20px', padding: '18px', border: '1px solid rgba(239,68,68,0.3)', background: 'rgba(254, 226, 226, 0.15)' }}>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', flexWrap: 'wrap' }}>
-            <div>
-              <div style={{ fontSize: '12px', color: '#ef4444', fontWeight: '700', marginBottom: '6px' }}>FULLSCREEN REQUIRED</div>
-              <div style={{ fontSize: '13px', color: 'var(--text-muted)' }}>
-                The quiz should be taken in fullscreen mode. Press the button below or use your browser's fullscreen control, then continue answering.
-              </div>
-            </div>
-            <button className="btn-neon" onClick={requestFullScreen} style={{ padding: '10px 20px' }}>
-              Enter Fullscreen
-            </button>
-          </div>
-        </div>
-      )}
 
       <div className="page-header" style={{ marginBottom: '20px' }}>
         <div>

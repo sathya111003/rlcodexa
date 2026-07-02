@@ -575,12 +575,29 @@ export const AssessmentProvider = ({ children }) => {
     setSecurityOverlay(null);
   };
 
-  // Save assessment results (Aptitude/CodingMCQ) and track completion per module
+  // Assessment ID mapping for backend (extend as new types are added)
+  const ASSESSMENT_ID_MAP = {
+    aptitude: 'ASM_APT',
+    coding_mcq: 'ASM_CODING',
+    'database-sql': 'ASM_CODING',
+    'computer-fundamentals': 'ASM_CODING',
+  };
+
+  // Human-readable labels for assessment types
+  const ASSESSMENT_LABELS = {
+    aptitude: 'Aptitude',
+    coding_mcq: 'Coding MCQ',
+    'database-sql': 'Database & SQL',
+    'computer-fundamentals': 'Computer Fundamentals',
+  };
+
+  // Save assessment results (Aptitude/CodingMCQ etc.) and track completion per module
   const saveAssessmentResult = async (type, moduleId, score) => {
     if (!currentUser || currentUser.role !== 'student') return;
 
-    const scoreKey = type === 'aptitude' ? 'quizScore' : 'codingScore';
-    const completedKey = type === 'aptitude' ? 'completedQuiz' : 'completedCoding';
+    const scoreKey = `${type}Score`;
+    const completedKey = `completed${type.split('-').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join('')}`;
+    const label = ASSESSMENT_LABELS[type] || type;
 
     if (isOnline) {
       try {
@@ -589,7 +606,7 @@ export const AssessmentProvider = ({ children }) => {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             studentId: currentUser.id,
-            assessmentId: type === 'aptitude' ? 'ASM_APT' : 'ASM_CODING',
+            assessmentId: ASSESSMENT_ID_MAP[type] || 'ASM_CODING',
             score: score
           })
         });
@@ -599,6 +616,7 @@ export const AssessmentProvider = ({ children }) => {
             ...prev,
             points: data.points || prev.points,
             level: data.level || prev.level,
+            [scoreKey]: (prev[scoreKey] || 0) + score,
             quizScore: type === 'aptitude' ? (prev.quizScore || 0) + score : prev.quizScore,
             codingScore: type === 'coding_mcq' ? (prev.codingScore || 0) + score : prev.codingScore
           }));
@@ -620,7 +638,9 @@ export const AssessmentProvider = ({ children }) => {
         if (s.id === currentUser.id) {
           const newScore = type === 'aptitude'
             ? (s.quizScore || 0) + score
-            : (s.codingScore || 0) + score;
+            : type === 'coding_mcq'
+              ? (s.codingScore || 0) + score
+              : (s[scoreKey] || 0) + score;
           const finalPoints = s.points + addedPoints;
           return {
             ...s,
@@ -642,7 +662,7 @@ export const AssessmentProvider = ({ children }) => {
       const updatedModules = { ...completedModules, [modKey]: { completed: true, score, date: new Date().toISOString() } };
       setCompletedModules(updatedModules);
 
-      addActivityLog(currentUser.name, "student", `${type.toUpperCase()}_SUBMIT`, `${type === 'aptitude' ? 'Aptitude' : 'Coding MCQ'} completed. Module: ${moduleId}, Score: ${score}%`);
+      addActivityLog(currentUser.name, "student", `${type.toUpperCase().replace(/-/g, '_')}_SUBMIT`, `${label} completed. Module: ${moduleId}, Score: ${score}%`);
     }
   };
 

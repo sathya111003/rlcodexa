@@ -2,7 +2,14 @@ import { useState, useEffect, useContext, useMemo, useCallback } from 'react';
 import { AssessmentContext } from '../context/AssessmentContext';
 import { useQuizNavigation } from './useQuizNavigation';
 
-export function useAssessment({ setCurrentPage, addActivityLog }) {
+const DISPLAY_NAMES = {
+  aptitude: 'Aptitude',
+  coding_mcq: 'Coding MCQ',
+  'database-sql': 'Database & SQL',
+  'computer-fundamentals': 'Computer Fundamentals',
+};
+
+export function useAssessment({ setCurrentPage, addActivityLog, moduleType = 'aptitude' }) {
   const { currentUser, saveAssessmentResult, isModuleCompleted } = useContext(AssessmentContext);
 
   const [selectedModule, setSelectedModule] = useState(null);
@@ -15,7 +22,8 @@ export function useAssessment({ setCurrentPage, addActivityLog }) {
 
   useEffect(() => {
     if (addActivityLog && currentUser?.name) {
-      addActivityLog(currentUser.name, 'student', 'APTITUDE_START', 'Opened Aptitude Assessment hub.');
+      const label = DISPLAY_NAMES[moduleType] || moduleType;
+      addActivityLog(currentUser.name, 'student', `${moduleType.toUpperCase().replace(/-/g, '_')}_START`, `Opened ${label} Assessment hub.`);
     }
   }, []);
 
@@ -34,10 +42,10 @@ export function useAssessment({ setCurrentPage, addActivityLog }) {
   const isSubModuleComplete = useCallback((sm) => {
     if (!isModuleCompleted) return false;
     if (sm.groups) {
-      return sm.groups.every(g => isModuleCompleted('aptitude', g.id));
+      return sm.groups.every(g => isModuleCompleted(moduleType, g.id));
     }
-    return isModuleCompleted('aptitude', sm.id);
-  }, [isModuleCompleted]);
+    return isModuleCompleted(moduleType, sm.id);
+  }, [isModuleCompleted, moduleType]);
 
   const subModuleQsCount = useCallback((sm) => {
     if (sm.groups) {
@@ -47,15 +55,15 @@ export function useAssessment({ setCurrentPage, addActivityLog }) {
   }, []);
 
   const isGroupComplete = useCallback((groupId) => {
-    return isModuleCompleted ? isModuleCompleted('aptitude', groupId) : false;
-  }, [isModuleCompleted]);
+    return isModuleCompleted ? isModuleCompleted(moduleType, groupId) : false;
+  }, [isModuleCompleted, moduleType]);
 
   const isModuleComplete = useCallback((mod) => {
     return mod.subModules.every(sm => {
-      if (sm.groups) return sm.groups.every(g => isModuleCompleted('aptitude', g.id));
-      return isModuleCompleted('aptitude', sm.id);
+      if (sm.groups) return sm.groups.every(g => isModuleCompleted(moduleType, g.id));
+      return isModuleCompleted(moduleType, sm.id);
     });
-  }, [isModuleCompleted]);
+  }, [isModuleCompleted, moduleType]);
 
   const { handleSelectAnswer, handleSubmit, handleNext, handlePrev } = useQuizNavigation({
     activeQuestions,
@@ -66,6 +74,7 @@ export function useAssessment({ setCurrentPage, addActivityLog }) {
     setSubmitted,
     setScore,
     saveAssessmentResult,
+    moduleType,
   });
 
   const handleBackToModules = useCallback(() => {

@@ -47,15 +47,8 @@ const Coding = ({ setCurrentPage }) => {
   );
 
   const requestCodingFullscreen = useCallback(() => {
-    const el = codingRootRef.current || document.documentElement;
-    if (!el) return;
-    const launch = el.requestFullscreen || el.webkitRequestFullscreen || el.mozRequestFullScreen || el.msRequestFullscreen;
-    if (launch) {
-      launch.call(el).catch(() => {
-        addActivityLog(currentUser?.name || 'Student', 'student', 'FULLSCREEN_FAIL', 'Failed to enter fullscreen mode during coding challenge.');
-      });
-    }
-  }, [addActivityLog, currentUser]);
+    // Fullscreen disabled
+  }, []);
 
   useEffect(() => {
     if (!currentUser) {
@@ -65,28 +58,14 @@ const Coding = ({ setCurrentPage }) => {
     addActivityLog(currentUser.name, "student", "CODING_START", "Opened Code Sandbox.");
   }, []);
 
-  const [isFullscreen, setIsFullscreen] = useState(false);
+  const [isFullscreen, setIsFullscreen] = useState(true);
 
   useEffect(() => {
-    const updateFullscreenState = () => {
-      const active = !!(document.fullscreenElement || document.webkitFullscreenElement || document.mozFullScreenElement || document.msFullscreenElement);
-      setIsFullscreen(active);
-    };
-
-    updateFullscreenState();
-    document.addEventListener('fullscreenchange', updateFullscreenState);
-    document.addEventListener('webkitfullscreenchange', updateFullscreenState);
-
-    return () => {
-      document.removeEventListener('fullscreenchange', updateFullscreenState);
-      document.removeEventListener('webkitfullscreenchange', updateFullscreenState);
-    };
+    // Fullscreen listener disabled
   }, []);
 
   useEffect(() => {
-    if (!isSubmitting && !isFullscreen && selectedSubModule) {
-      requestCodingFullscreen();
-    }
+    // Fullscreen auto-request disabled
   }, [isFullscreen, requestCodingFullscreen, selectedSubModule, isSubmitting]);
 
   // Countdown timer
@@ -367,21 +346,6 @@ const Coding = ({ setCurrentPage }) => {
   return (
     <div ref={codingRootRef} style={{ height: 'calc(100vh - 60px)', display: 'flex', flexDirection: 'column' }}>
       <SecureMonitor active={!isSubmitting} />
-      {!isSubmitting && !isFullscreen && selectedSubModule && (
-        <div className="glass-panel" style={{ marginBottom: '20px', padding: '18px', border: '1px solid rgba(239,68,68,0.3)', background: 'rgba(254, 226, 226, 0.15)' }}>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', flexWrap: 'wrap' }}>
-            <div>
-              <div style={{ fontSize: '12px', color: '#ef4444', fontWeight: '700', marginBottom: '6px' }}>FULLSCREEN REQUIRED</div>
-              <div style={{ fontSize: '13px', color: 'var(--text-muted)' }}>
-                The coding workspace should be in fullscreen mode. Click the button to continue in secure mode.
-              </div>
-            </div>
-            <button className="btn-neon" onClick={requestCodingFullscreen} style={{ padding: '10px 20px' }}>
-              Enter Fullscreen
-            </button>
-          </div>
-        </div>
-      )}
 
       {/* Header bar */}
       <div className="page-header" style={{ marginBottom: '10px', flexShrink: 0 }}>

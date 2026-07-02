@@ -45,12 +45,7 @@ const SecureMonitor = ({ active }) => {
       addInfraction("Window Focus Lost", "Lost browser window focus. Clicking outside exam area.");
     };
 
-    const handleFullscreenChange = () => {
-      const isFullscreen = !!(document.fullscreenElement || document.webkitFullscreenElement || document.mozFullScreenElement || document.msFullscreenElement);
-      if (active && !isFullscreen) {
-        addInfraction("Fullscreen Exit", "You exited fullscreen during the exam. Stay in fullscreen or your progress may be penalized.");
-      }
-    };
+    // Fullscreen check disabled
 
     const handleKeyDown = (e) => {
       if (!active) return;
@@ -80,8 +75,8 @@ const SecureMonitor = ({ active }) => {
     document.addEventListener('visibilitychange', handleVisibilityChange);
     window.addEventListener('resize', handleResize);
     window.addEventListener('blur', handleBlur);
-    document.addEventListener('fullscreenchange', handleFullscreenChange);
-    document.addEventListener('webkitfullscreenchange', handleFullscreenChange);
+    // Fullscreen listeners removed
+
     window.addEventListener('keydown', handleKeyDown, true);
     window.addEventListener('beforeunload', handleBeforeUnload);
 
@@ -91,8 +86,8 @@ const SecureMonitor = ({ active }) => {
       document.removeEventListener('visibilitychange', handleVisibilityChange);
       window.removeEventListener('resize', handleResize);
       window.removeEventListener('blur', handleBlur);
-      document.removeEventListener('fullscreenchange', handleFullscreenChange);
-      document.removeEventListener('webkitfullscreenchange', handleFullscreenChange);
+    // Fullscreen cleanup removed
+
       window.removeEventListener('keydown', handleKeyDown, true);
       window.removeEventListener('beforeunload', handleBeforeUnload);
     };

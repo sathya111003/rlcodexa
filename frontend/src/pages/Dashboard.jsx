@@ -193,10 +193,10 @@ const Dashboard = ({ setCurrentPage }) => {
               <button 
                 className="btn-neon" 
                 onClick={() => setCurrentPage('quiz')}
-                disabled={currentUser.completedQuiz || currentUser.role === 'assessment'}
-                style={{ width: '100%', opacity: currentUser.role === 'assessment' ? 0.5 : 1, cursor: currentUser.role === 'assessment' ? 'not-allowed' : 'pointer' }}
+                disabled={currentUser.completedQuiz}
+                style={{ width: '100%' }}
               >
-                {currentUser.role === 'assessment' ? 'Locked in Test Mode' : (currentUser.completedQuiz ? 'Daily Quiz Completed' : 'Launch Daily Test Terminal')}
+                {currentUser.completedQuiz ? 'Daily Quiz Completed' : 'Launch Daily Test Terminal'}
               </button>
             </div>
             {/* Daily Coding Gateway */}
@@ -221,10 +221,10 @@ const Dashboard = ({ setCurrentPage }) => {
               <button 
                 className="btn-neon" 
                 onClick={() => setCurrentPage('coding')}
-                disabled={currentUser.completedCoding || currentUser.role === 'assessment'}
-                style={{ width: '100%', background: 'linear-gradient(135deg, var(--secondary-cyan), var(--primary-blue))', opacity: currentUser.role === 'assessment' ? 0.5 : 1, cursor: currentUser.role === 'assessment' ? 'not-allowed' : 'pointer' }}
+                disabled={false}
+                style={{ width: '100%', background: 'linear-gradient(135deg, var(--secondary-cyan), var(--primary-blue))' }}
               >
-                {currentUser.role === 'assessment' ? 'Locked in Test Mode' : (currentUser.completedCoding ? 'Daily Coding Submitted' : 'Launch Coding Terminal')}
+                {currentUser.completedCoding ? 'Daily Coding Submitted' : 'Launch Coding Terminal'}
               </button>
             </div>
           </div>
@@ -262,10 +262,10 @@ const Dashboard = ({ setCurrentPage }) => {
               <button 
                 className="btn-neon" 
                 onClick={() => setCurrentPage('coding')}
-                disabled={currentUser.completedCoding || currentUser.role === 'assessment'}
-                style={{ width: '100%', background: 'linear-gradient(135deg, #f59e0b, #d97706)', opacity: currentUser.role === 'assessment' ? 0.5 : 1, cursor: currentUser.role === 'assessment' ? 'not-allowed' : 'pointer' }}
+                disabled={false}
+                style={{ width: '100%', background: 'linear-gradient(135deg, #f59e0b, #d97706)' }}
               >
-                {currentUser.role === 'assessment' ? 'Locked in Test Mode' : (currentUser.completedCoding ? 'Weekly Assessment Submitted' : 'Launch Saturday Assessment')}
+                {currentUser.completedCoding ? 'Weekly Assessment Submitted' : 'Launch Saturday Assessment'}
               </button>
             </div>
           </div>
