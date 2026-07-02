@@ -35,6 +35,7 @@ const Coding = ({ setCurrentPage }) => {
   const [selectedLanguage, setSelectedLanguage] = useState(null);
   const [selectedModule, setSelectedModule] = useState(null);
   const [selectedSubModule, setSelectedSubModule] = useState(null);
+  const [selectedSubSubModule, setSelectedSubSubModule] = useState(null);
   const [activeQuestionIdx, setActiveQuestionIdx] = useState(0);
   const [language, setLanguage] = useState('python');
   const [answersCode, setAnswersCode] = useState({});
@@ -43,19 +44,9 @@ const Coding = ({ setCurrentPage }) => {
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const activeQuestions = useMemo(
-    () => selectedSubModule?.questions || [],
-    [selectedSubModule]
+    () => selectedSubSubModule?.questions || selectedSubModule?.questions || [],
+    [selectedSubSubModule, selectedSubModule]
   );
-
-  const groupedQuestions = useMemo(() => {
-    const groups = {};
-    activeQuestions.forEach((q, idx) => {
-      const g = q.group || 'General';
-      if (!groups[g]) groups[g] = [];
-      groups[g].push({ ...q, originalIndex: idx });
-    });
-    return Object.entries(groups);
-  }, [activeQuestions]);
 
   const requestCodingFullscreen = useCallback(() => {
     // Fullscreen disabled
@@ -81,7 +72,7 @@ const Coding = ({ setCurrentPage }) => {
 
   // Countdown timer
   useEffect(() => {
-    if (!selectedSubModule) return;
+    if (!(selectedSubSubModule || selectedSubModule?.questions)) return;
     if (globalTimer <= 0) {
       handleSubmitCoding();
       return;
@@ -90,14 +81,15 @@ const Coding = ({ setCurrentPage }) => {
       setGlobalTimer(prev => prev - 1);
     }, 1000);
     return () => clearInterval(interval);
-  }, [globalTimer, selectedSubModule]);
+  }, [globalTimer, selectedSubSubModule, selectedSubModule]);
 
   // Initialize answers when entering a sub-module
   useEffect(() => {
-    if (!selectedSubModule) return;
+    const activeSub = selectedSubSubModule || selectedSubModule;
+    if (!activeSub || !activeSub.questions) return;
     const initialCodes = {};
     const initialStatus = {};
-    selectedSubModule.questions.forEach((q, idx) => {
+    activeSub.questions.forEach((q, idx) => {
       initialCodes[idx] = q.templates?.[language] || getDefaultTemplate(language, q);
       initialStatus[idx] = { hasRun: false, passed: 0, logs: "Console ready. Write code and click Run." };
     });
@@ -106,15 +98,16 @@ const Coding = ({ setCurrentPage }) => {
     setActiveQuestionIdx(0);
     setGlobalTimer(1800);
     setIsSubmitting(false);
-  }, [selectedSubModule?.id, language]);
+  }, [selectedSubSubModule?.id, selectedSubModule?.id, language]);
 
   const handleLanguageChange = (e) => {
     const lang = e.target.value;
     setLanguage(lang);
-    if (!selectedSubModule) return;
+    const activeSub = selectedSubSubModule || selectedSubModule;
+    if (!activeSub || !activeSub.questions) return;
     const updatedCodes = {};
     const updatedStatus = {};
-    selectedSubModule.questions.forEach((q, idx) => {
+    activeSub.questions.forEach((q, idx) => {
       updatedCodes[idx] = q.templates?.[lang] || getDefaultTemplate(lang, q);
       updatedStatus[idx] = { hasRun: false, passed: 0, logs: `Language switched to ${lang.toUpperCase()}. Code sandbox reset.` };
     });
@@ -188,6 +181,7 @@ const Coding = ({ setCurrentPage }) => {
 
     setTimeout(() => {
       setSelectedSubModule(null);
+      setSelectedSubSubModule(null);
       setActiveQuestionIdx(0);
       setIsSubmitting(false);
     }, 2000);
@@ -203,19 +197,25 @@ const Coding = ({ setCurrentPage }) => {
     setSelectedLanguage(null);
     setSelectedModule(null);
     setSelectedSubModule(null);
+    setSelectedSubSubModule(null);
     setActiveQuestionIdx(0);
   }, []);
 
   const handleBackToModules = useCallback(() => {
     setSelectedModule(null);
     setSelectedSubModule(null);
+    setSelectedSubSubModule(null);
     setActiveQuestionIdx(0);
   }, []);
 
   const handleBackToSubModules = useCallback(() => {
-    setSelectedSubModule(null);
+    if (selectedSubSubModule) {
+      setSelectedSubSubModule(null);
+    } else {
+      setSelectedSubModule(null);
+    }
     setActiveQuestionIdx(0);
-  }, []);
+  }, [selectedSubSubModule]);
 
   // ========== LANGUAGE SELECTION VIEW ==========
   if (!selectedLanguage) {
@@ -336,13 +336,59 @@ const Coding = ({ setCurrentPage }) => {
               className="glass-panel aptitude-card"
               style={{ borderTop: `3px solid var(--secondary-cyan)`, cursor: 'pointer' }}
               onClick={() => {
-                setSelectedSubModule(sm);
+                if (sm.subModules) {
+                  setSelectedSubModule(sm);
+                } else {
+                  setSelectedSubSubModule(sm);
+                }
                 addActivityLog(currentUser?.name, "student", "CODING_SUBMODULE", `Selected sub-module: ${sm.title}`);
               }}
             >
               <h3 className="aptitude-card-title" style={{ fontSize: '15px' }}>{sm.title}</h3>
               <div className="aptitude-card-meta">
-                <span>{sm.questions.length} challenges</span>
+                <span>{sm.questions ? sm.questions.length : sm.subModules?.length} challenges</span>
+              </div>
+              <p style={{ color: 'var(--text-muted)', fontSize: '12px', marginTop: '6px' }}>
+                Hands-on coding with {selectedLanguage.title}
+              </p>
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  }
+
+  // ========== SUB-SUB-MODULE SELECTION VIEW ==========
+  if (selectedSubModule?.subModules && !selectedSubSubModule) {
+    return (
+      <div style={{ height: 'calc(100vh - 60px)', overflowY: 'auto', padding: '0 0 40px' }}>
+        <div className="page-header" style={{ marginBottom: '20px' }}>
+          <div>
+            <div className="cyber-badge" style={{ marginBottom: '8px' }}>
+              {selectedLanguage.icon} {selectedLanguage.title} / {selectedModule.title} / {selectedSubModule.title}
+            </div>
+            <h1 className="page-title">
+              {selectedSubModule.title} <span>Topics</span>
+            </h1>
+          </div>
+          <button className="btn-cyber-outline" onClick={handleBackToModules} style={{ padding: '8px 16px', fontSize: '13px' }}>
+            <ArrowLeft size={14} /> Back to {selectedModule.title}
+          </button>
+        </div>
+        <div className="aptitude-submodule-grid">
+          {selectedSubModule.subModules.map(ssm => (
+            <div
+              key={ssm.id}
+              className="glass-panel aptitude-card"
+              style={{ borderTop: `3px solid var(--secondary-cyan)`, cursor: 'pointer' }}
+              onClick={() => {
+                setSelectedSubSubModule(ssm);
+                addActivityLog(currentUser?.name, "student", "CODING_SUBMODULE", `Selected topic: ${ssm.title}`);
+              }}
+            >
+              <h3 className="aptitude-card-title" style={{ fontSize: '15px' }}>{ssm.title}</h3>
+              <div className="aptitude-card-meta">
+                <span>{ssm.questions.length} challenges</span>
               </div>
               <p style={{ color: 'var(--text-muted)', fontSize: '12px', marginTop: '6px' }}>
                 Hands-on coding with {selectedLanguage.title}
@@ -355,6 +401,7 @@ const Coding = ({ setCurrentPage }) => {
   }
 
   // ========== QUESTION WORKSPACE VIEW ==========
+  const activeSubModule = selectedSubSubModule || selectedSubModule;
   const currentQ = activeQuestions[activeQuestionIdx];
   const activeStatus = testStatus[activeQuestionIdx] || { hasRun: false, passed: 0, logs: "Console ready." };
 
@@ -366,10 +413,10 @@ const Coding = ({ setCurrentPage }) => {
       <div className="page-header" style={{ marginBottom: '10px', flexShrink: 0 }}>
         <div>
           <div className="cyber-badge" style={{ marginBottom: '4px' }}>
-            <Sparkles size={12} style={{ marginRight: '4px' }} /> {selectedLanguage.icon} {selectedLanguage.title} / {selectedModule.title} / {selectedSubModule.title}
+            <Sparkles size={12} style={{ marginRight: '4px' }} /> {selectedLanguage.icon} {selectedLanguage.title} / {selectedModule.title} / {activeSubModule.title}
           </div>
           <h1 className="page-title" style={{ fontSize: '22px' }}>
-            {selectedSubModule.title} <span>Coding Challenge</span>
+            {activeSubModule.title} <span>Coding Challenge</span>
           </h1>
         </div>
 
@@ -398,44 +445,30 @@ const Coding = ({ setCurrentPage }) => {
         {/* Left question sidebar */}
         <div className="glass-panel" style={{ padding: '14px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
           <div className="cyber-badge" style={{ fontSize: '10px' }}>CHALLENGES</div>
-          {groupedQuestions.map(([groupName, questions]) => (
-            <React.Fragment key={groupName}>
-              <div style={{
-                padding: '6px 0 4px', marginTop: '4px',
-                fontSize: '10px', fontWeight: 'bold',
-                color: 'var(--secondary-cyan)',
-                borderBottom: '1px solid rgba(0,191,255,0.15)',
-                letterSpacing: '0.5px'
-              }}>
-                {groupName}
-              </div>
-              {questions.map(({ originalIndex, ...q }) => {
-                const idx = originalIndex;
-                const isSelected = activeQuestionIdx === idx;
-                const status = testStatus[idx];
-                return (
-                  <button
-                    key={q.id}
-                    onClick={() => setActiveQuestionIdx(idx)}
-                    style={{
-                      width: '100%', padding: '10px 12px',
-                      background: isSelected ? 'rgba(0,191,255,0.08)' : 'rgba(15,23,42,0.4)',
-                      border: '1px solid', borderRadius: '6px',
-                      borderColor: isSelected ? 'var(--primary-blue)' : 'var(--border-color)',
-                      color: '#fff', cursor: 'pointer', textAlign: 'left',
-                      fontSize: '12px', fontWeight: isSelected ? 'bold' : 'normal',
-                      display: 'flex', justifyContent: 'space-between', alignItems: 'center'
-                    }}
-                  >
-                    <span>{idx + 1}. {q.title}</span>
-                    <span style={{ color: status?.passed === 3 ? '#10b981' : '#f59e0b', fontSize: '10px', fontWeight: 'bold' }}>
-                      {status?.hasRun ? `${status.passed}/3` : '0/3'}
-                    </span>
-                  </button>
-                );
-              })}
-            </React.Fragment>
-          ))}
+          {activeQuestions.map((q, idx) => {
+            const isSelected = activeQuestionIdx === idx;
+            const status = testStatus[idx];
+            return (
+              <button
+                key={q.id}
+                onClick={() => setActiveQuestionIdx(idx)}
+                style={{
+                  width: '100%', padding: '10px 12px',
+                  background: isSelected ? 'rgba(0,191,255,0.08)' : 'rgba(15,23,42,0.4)',
+                  border: '1px solid', borderRadius: '6px',
+                  borderColor: isSelected ? 'var(--primary-blue)' : 'var(--border-color)',
+                  color: '#fff', cursor: 'pointer', textAlign: 'left',
+                  fontSize: '12px', fontWeight: isSelected ? 'bold' : 'normal',
+                  display: 'flex', justifyContent: 'space-between', alignItems: 'center'
+                }}
+              >
+                <span>{idx + 1}. {q.title}</span>
+                <span style={{ color: status?.passed === 3 ? '#10b981' : '#f59e0b', fontSize: '10px', fontWeight: 'bold' }}>
+                  {status?.hasRun ? `${status.passed}/3` : '0/3'}
+                </span>
+              </button>
+            );
+          })}
           <div style={{ marginTop: 'auto', padding: '10px', background: 'rgba(239, 68, 68, 0.05)', border: '1px solid rgba(239,68,68,0.2)', borderRadius: '6px', fontSize: '10px', color: 'var(--text-muted)' }}>
             <div style={{ display: 'flex', gap: '4px', alignItems: 'center', color: '#ef4444', fontWeight: 'bold', marginBottom: '4px' }}>
               <ShieldAlert size={10} /> Proctor

@@ -318,4 +318,35 @@ router.get('/certificates/:studentId', async (req, res) => {
   } catch { res.status(500).json({ success: false, message: "Error retrieving certificates." }); }
 });
 
+// ── SAVE COMPLETED MODULE ─────────────────────────────────────
+router.post('/completed-modules', async (req, res) => {
+  const { studentId, type, moduleId, score } = req.body;
+  try {
+    if (!studentId || !type || !moduleId) {
+      return res.status(400).json({ success: false, message: "Missing required fields: studentId, type, moduleId." });
+    }
+
+    const profile = await StudentProfile.findOne({ where: { studentId } });
+    if (!profile) {
+      return res.status(404).json({ success: false, message: "Student profile not found." });
+    }
+
+    const completed = { ...(profile.completedModules || {}) };
+    const modKey = `${type}_${moduleId}`;
+    completed[modKey] = {
+      completed: true,
+      score,
+      date: new Date().toISOString()
+    };
+
+    profile.completedModules = completed;
+    await profile.save();
+
+    res.json({ success: true, completedModules: profile.completedModules });
+  } catch (error) {
+    console.error("Error saving completed module:", error);
+    res.status(500).json({ success: false, message: "Error saving completed module." });
+  }
+});
+
 module.exports = router;

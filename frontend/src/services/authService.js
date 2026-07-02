@@ -14,3 +14,4 @@ export const register = (payload) => post('/auth/register', payload);
 export const registerDirect = (payload) => post('/auth/register-direct', payload);
 export const login = (payload) => post('/auth/login', payload);
 export const logout = (payload) => post('/auth/logout', payload);
+export const saveCompletedModule = (payload) => post('/student/completed-modules', payload);

@@ -25,6 +25,21 @@ const StudentProfile = sequelize.define('StudentProfile', {
   level:                { type: DataTypes.STRING(30),  defaultValue: 'Beginner' },
   points:               { type: DataTypes.INTEGER,     defaultValue: 0 },
   completedAssessments: { type: DataTypes.INTEGER,     defaultValue: 0 },
+  completedModules: {
+    type: DataTypes.TEXT,
+    defaultValue: '{}',
+    get() {
+      try {
+        const val = this.getDataValue('completedModules');
+        return val ? JSON.parse(val) : {};
+      } catch {
+        return {};
+      }
+    },
+    set(val) {
+      this.setDataValue('completedModules', JSON.stringify(val || {}));
+    }
+  },
   createdAt:            { type: DataTypes.DATE,        defaultValue: DataTypes.NOW }
 }, { tableName: 'student_profiles', timestamps: false });
 

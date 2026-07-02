@@ -106,7 +106,8 @@ router.post('/login', async (req, res) => {
 
       payload = { ...payload, id: profile.studentId, studentId: profile.studentId, registerNo: profile.registerNo,
         department: profile.department, year: profile.year, semester: profile.semester, college: profile.college,
-        points: profile.points, level: profile.level, completedAssessments: profile.completedAssessments };
+        points: profile.points, level: profile.level, completedAssessments: profile.completedAssessments,
+        completedModules: profile.completedModules };
     } else {
       await ActivityLog.create({ userId: user.userId, role: user.role, action: 'LOGIN', details: `Role terminal authorized: ${user.role.toUpperCase()}` });
     }

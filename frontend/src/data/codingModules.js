@@ -902,7 +902,7 @@ export const PYTHON_MODULES = [
     ]
   },
   {
-    id: 'loops',
+    id: 'java-loops-section',
     title: 'Loops',
     icon: '🔄',
     subModules: [

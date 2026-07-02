@@ -14,7 +14,8 @@ import {
   register,
   registerDirect,
   login,
-  logout
+  logout,
+  saveCompletedModule
 } from '../services/authService';
 
 export const API_BASE_URL = typeof window !== 'undefined' && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
@@ -77,7 +78,14 @@ export const AssessmentProvider = ({ children }) => {
   const [sections, setSections] = useState([]);
   const [semesters, setSemesters] = useState([]);
   const [modules, setModules] = useState([]);
-  const [completedModules, setCompletedModules] = useState({});
+  const [completedModules, setCompletedModules] = useState(() => {
+    try {
+      const saved = localStorage.getItem('codegate_v2_completed_modules');
+      return saved ? JSON.parse(saved) : {};
+    } catch (e) {
+      return {};
+    }
+  });
 
   // Check backend server status
   const checkStatus = async () => {
@@ -103,6 +111,14 @@ export const AssessmentProvider = ({ children }) => {
         if (prev && prev.role === 'student') {
           const fresh = studentsData.find(s => s.id === (prev.id || prev.studentId));
           if (fresh) {
+            if (fresh.completedModules) {
+              setCompletedModules(fresh.completedModules);
+              try {
+                localStorage.setItem('codegate_v2_completed_modules', JSON.stringify(fresh.completedModules));
+              } catch (e) {
+                // ignore
+              }
+            }
             return { ...prev, ...fresh, role: 'student' };
           }
         }
@@ -371,6 +387,14 @@ export const AssessmentProvider = ({ children }) => {
           };
           setCurrentUser(sessionUser);
           localStorage.setItem('currentUser', JSON.stringify(sessionUser));
+          if (data.user.completedModules) {
+            setCompletedModules(data.user.completedModules);
+            try {
+              localStorage.setItem('codegate_v2_completed_modules', JSON.stringify(data.user.completedModules));
+            } catch (e) {
+              // ignore
+            }
+          }
           await fetchBackendData();
           return { success: true, user: sessionUser, rewardAdded: data.rewardAdded };
         } else {
@@ -599,6 +623,16 @@ export const AssessmentProvider = ({ children }) => {
     const completedKey = `completed${type.split('-').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join('')}`;
     const label = ASSESSMENT_LABELS[type] || type;
 
+    // Update completedModules state & localStorage immediately
+    const modKey = `${type}_${moduleId}`;
+    const updatedModules = { ...completedModules, [modKey]: { completed: true, score, date: new Date().toISOString() } };
+    setCompletedModules(updatedModules);
+    try {
+      localStorage.setItem('codegate_v2_completed_modules', JSON.stringify(updatedModules));
+    } catch (e) {
+      // ignore
+    }
+
     if (isOnline) {
       try {
         const res = await fetch(`${API_BASE_URL}/student/submissions/quiz`, {
@@ -626,8 +660,17 @@ export const AssessmentProvider = ({ children }) => {
             origin: { y: 0.6 }
           });
           playSuccessSound();
-          await fetchBackendData();
         }
+
+        // Save module completion to backend database
+        await saveCompletedModule({
+          studentId: currentUser.id,
+          type,
+          moduleId,
+          score
+        });
+
+        await fetchBackendData();
       } catch (error) {
         console.error("Assessment submission error:", error);
       }
@@ -656,11 +699,6 @@ export const AssessmentProvider = ({ children }) => {
       setStudents(updatedStudents);
       const updatedUser = updatedStudents.find(s => s.id === currentUser.id);
       setCurrentUser({ ...updatedUser, role: 'student' });
-
-      // Track module completion
-      const modKey = `${type}_${moduleId}`;
-      const updatedModules = { ...completedModules, [modKey]: { completed: true, score, date: new Date().toISOString() } };
-      setCompletedModules(updatedModules);
 
       addActivityLog(currentUser.name, "student", `${type.toUpperCase().replace(/-/g, '_')}_SUBMIT`, `${label} completed. Module: ${moduleId}, Score: ${score}%`);
     }

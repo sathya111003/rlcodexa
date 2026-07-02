@@ -278,6 +278,7 @@ router.get('/students', async (req, res) => {
           completedCoding: !!codingSub, codingScore: codingSub ? codingSub.score : 0,
           testCasesPassed: codingSub ? codingSub.passedTestCases : 0,
           points: p.points, level: p.level, completedAssessments: p.completedAssessments,
+          completedModules: p.completedModules,
           registerNo: p.registerNo, year: p.year, semester: p.semester, semesterId: p.semesterId,
           college: p.college, collegeId: p.collegeId, batchId: p.batchId, sectionId: p.sectionId,
           infractionCount: violations.length,
