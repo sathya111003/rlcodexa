@@ -1,4 +1,4 @@
-import React, { useState, useContext, useEffect } from 'react';
+import { useState, useContext, useEffect } from 'react';
 import { AssessmentContext, AssessmentProvider } from './context/AssessmentContext';
 import CyberGrid from './components/CyberGrid';
 import Sidebar from './components/Sidebar';
@@ -17,58 +17,96 @@ import Aptitude from './pages/Aptitude';
 import CodingMCQ from './pages/CodingMCQ';
 import DatabaseSQL from './pages/DatabaseSQL';
 import ComputerFundamentals from './pages/ComputerFundamentals';
+import StudentAssessment from './pages/StudentAssessment';
+import EntryAssessmentPortal from './pages/EntryAssessmentPortal';
 
 const MainAppContent = () => {
-  const { currentUser, globalLoading } = useContext(AssessmentContext);
+  const { currentUser, globalLoading, entryAssessmentCompleted } = useContext(AssessmentContext);
   const [currentPage, setCurrentPage] = useState('login');
+  const isStudentUser = currentUser && (currentUser.role === 'student' || currentUser.role === 'assessment');
+  const hasCompletedEntryAssessment = currentUser?.assessmentCompleted === true || (currentUser?.assessmentCompleted !== false && entryAssessmentCompleted === true);
+  const isEntryAssessmentLocked = isStudentUser && !hasCompletedEntryAssessment;
+  const studentAllowedBeforeGate = new Set(['entry-assessment', 'login', 'register']);
+
+  const guardedSetCurrentPage = (page) => {
+    if (isEntryAssessmentLocked && !studentAllowedBeforeGate.has(page)) {
+      setCurrentPage('entry-assessment');
+      return;
+    }
+    setCurrentPage(page);
+  };
 
   // Handle routing redirects on authentication state change
   useEffect(() => {
     if (currentUser) {
       if (currentPage === 'login' || currentPage === 'register') {
-        setCurrentPage('dashboard');
+        // Student with pending assessment goes to entry-assessment first
+        if (isEntryAssessmentLocked) {
+          setTimeout(() => setCurrentPage('entry-assessment'), 0);
+        } else {
+          setTimeout(() => setCurrentPage('dashboard'), 0);
+        }
       }
     } else {
       if (currentPage !== 'login' && currentPage !== 'register') {
-        setCurrentPage('login');
+        setTimeout(() => setCurrentPage('login'), 0);
       }
     }
-  }, [currentUser]);
+  }, [currentUser, entryAssessmentCompleted, currentPage]);
+
+  // Entry assessment nav-lock guard — enforced on every page change
+  useEffect(() => {
+    if (
+      isEntryAssessmentLocked &&
+      currentPage !== 'entry-assessment'
+    ) {
+      setTimeout(() => setCurrentPage('entry-assessment'), 0);
+    }
+  }, [currentPage, isEntryAssessmentLocked]);
 
   const renderContent = () => {
+    if (isEntryAssessmentLocked && !studentAllowedBeforeGate.has(currentPage)) {
+      return <StudentAssessment setCurrentPage={guardedSetCurrentPage} />;
+    }
+
     switch (currentPage) {
       case 'register':
-        return <Register setCurrentPage={setCurrentPage} />;
+        return <Register setCurrentPage={guardedSetCurrentPage} />;
       case 'login':
-        return <Login setCurrentPage={setCurrentPage} />;
+        return <Login setCurrentPage={guardedSetCurrentPage} />;
       
       // Student Pages
       case 'dashboard':
-        return <Dashboard setCurrentPage={setCurrentPage} />;
+        return <Dashboard setCurrentPage={guardedSetCurrentPage} />;
       case 'quizhub':
-        return <QuizHub setCurrentPage={setCurrentPage} />;
+        return <QuizHub setCurrentPage={guardedSetCurrentPage} />;
       case 'aptitude':
-        return <Aptitude setCurrentPage={setCurrentPage} />;
+        return <Aptitude setCurrentPage={guardedSetCurrentPage} />;
       case 'coding-mcq':
-        return <CodingMCQ setCurrentPage={setCurrentPage} />;
+        return <CodingMCQ setCurrentPage={guardedSetCurrentPage} />;
       case 'database-sql':
-        return <DatabaseSQL setCurrentPage={setCurrentPage} />;
+        return <DatabaseSQL setCurrentPage={guardedSetCurrentPage} />;
       case 'computer-fundamentals':
-        return <ComputerFundamentals setCurrentPage={setCurrentPage} />;
+        return <ComputerFundamentals setCurrentPage={guardedSetCurrentPage} />;
       case 'quiz':
-        return <Quiz setCurrentPage={setCurrentPage} />;
+        return <Quiz setCurrentPage={guardedSetCurrentPage} />;
       case 'coding':
-        return <Coding setCurrentPage={setCurrentPage} />;
+        return <Coding setCurrentPage={guardedSetCurrentPage} />;
       case 'evaluation':
         return <Evaluation />;
       case 'certificate':
         return <Certificate />;
+      // Entry Assessment (pre-LMS gate)
+      case 'entry-assessment':
+        return <StudentAssessment setCurrentPage={guardedSetCurrentPage} />;
       
       // Staff Pages
       case 'staff-directory':
         return <StaffPortal mode="directory" />;
       case 'staff-keys':
         return <StaffPortal mode="keys" />;
+      case 'staff-assessment':
+        return <EntryAssessmentPortal />;
       
       // HOD Pages
       case 'hod-analytics':
@@ -83,7 +121,7 @@ const MainAppContent = () => {
         return <AdminPortal mode="admin-logs" />;
       
       default:
-        return <Dashboard setCurrentPage={setCurrentPage} />;
+        return <Dashboard setCurrentPage={guardedSetCurrentPage} />;
     }
   };
 
@@ -149,7 +187,7 @@ const MainAppContent = () => {
         </div>
       )}
       <CyberGrid />
-      <Sidebar currentPage={currentPage} setCurrentPage={setCurrentPage} />
+      <Sidebar currentPage={currentPage} setCurrentPage={guardedSetCurrentPage} />
       <main className="main-content">
         {renderContent()}
       </main>

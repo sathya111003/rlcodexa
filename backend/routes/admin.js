@@ -278,6 +278,7 @@ router.get('/students', async (req, res) => {
           completedCoding: !!codingSub, codingScore: codingSub ? codingSub.score : 0,
           testCasesPassed: codingSub ? codingSub.passedTestCases : 0,
           points: p.points, level: p.level, completedAssessments: p.completedAssessments,
+          assessmentCompleted: p.assessmentCompleted,
           registerNo: p.registerNo, year: p.year, semester: p.semester, semesterId: p.semesterId,
           college: p.college, collegeId: p.collegeId, batchId: p.batchId, sectionId: p.sectionId,
           infractionCount: violations.length,
@@ -295,18 +296,21 @@ router.get('/students', async (req, res) => {
 });
 
 router.post('/students/whitelist', async (req, res) => {
-  const { rollNo, name, email, department, departmentId, college, collegeId, batchId, sectionId, semesterId } = req.body;
+  const { rollNo, name, email, password, department, departmentId, college, collegeId, batchId, sectionId, semesterId } = req.body;
   try {
     const exists = await StudentProfile.findOne({ where: { studentId: rollNo.toUpperCase() } });
     if (exists) return res.status(400).json({ success: false, message: "Student slot with this ID already exists in the whitelist." });
 
-    const userId = 'USR' + Math.floor(1000 + Math.random() * 9000);
-    await User.create({ userId, role: 'student', name, email: email.toLowerCase(), password: 'waiting_registration', collegeId: collegeId || '', status: 'inactive' });
+    const userId       = 'USR' + Math.floor(1000 + Math.random() * 9000);
+    const userPassword = password || 'waiting_registration';
+    const userStatus   = password ? 'active' : 'inactive'; // active if admin set a password
+
+    await User.create({ userId, role: 'student', name, email: email.toLowerCase(), password: userPassword, collegeId: collegeId || '', status: userStatus });
     const profile = await StudentProfile.create({ studentId: rollNo.toUpperCase(), userId, registerNo: rollNo.toUpperCase(),
       department: department || "Computer Science & Engineering", departmentId: departmentId || '',
       year: "3", semester: "6", semesterId: semesterId || '',
       college: college || "ABC Engineering College", collegeId: collegeId || '',
-      batchId: batchId || '', sectionId: sectionId || '', level: "Beginner", points: 0, completedAssessments: 0 });
+      batchId: batchId || '', sectionId: sectionId || '', level: "Novice", points: 20, completedAssessments: 0 });
 
     res.json({ success: true, profile });
   } catch (error) {
@@ -314,6 +318,7 @@ router.post('/students/whitelist', async (req, res) => {
     res.status(500).json({ success: false, message: "Error adding student whitelist slot." });
   }
 });
+
 
 router.post('/students/assign', async (req, res) => {
   const { studentId, batchId, sectionId, semesterId } = req.body;
@@ -342,6 +347,35 @@ router.post('/students/approve', async (req, res) => {
   } catch (error) {
     console.error("Approve error:", error);
     res.status(500).json({ success: false, message: "Error approving student." });
+  }
+});
+
+router.patch('/students/:studentId/status', async (req, res) => {
+  const { studentId } = req.params;
+  const { status } = req.body;
+  try {
+    if (!['active','inactive','pending'].includes(status)) {
+      return res.status(400).json({ success: false, message: "Invalid student status." });
+    }
+
+    const profile = await StudentProfile.findOne({ where: { studentId } });
+    if (!profile) return res.status(404).json({ success: false, message: "Student profile not found." });
+
+    const user = await User.findOne({ where: { userId: profile.userId } });
+    if (!user) return res.status(404).json({ success: false, message: "Associated user registry not found." });
+
+    await user.update({ status });
+    await ActivityLog.create({
+      userId: user.userId,
+      role: 'admin',
+      action: 'UPDATE_STUDENT_STATUS',
+      details: `Changed student ${profile.studentId} (${user.name}) status to ${status}.`
+    });
+
+    res.json({ success: true, message: "Student status updated.", status });
+  } catch (error) {
+    console.error("Student status update error:", error);
+    res.status(500).json({ success: false, message: "Error updating student status." });
   }
 });
 

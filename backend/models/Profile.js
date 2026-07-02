@@ -24,8 +24,9 @@ const StudentProfile = sequelize.define('StudentProfile', {
   profileImage:         { type: DataTypes.TEXT,        defaultValue: '' },
   level:                { type: DataTypes.STRING(30),  defaultValue: 'Beginner' },
   points:               { type: DataTypes.INTEGER,     defaultValue: 0 },
-  completedAssessments: { type: DataTypes.INTEGER,     defaultValue: 0 },
-  createdAt:            { type: DataTypes.DATE,        defaultValue: DataTypes.NOW }
+  completedAssessments:  { type: DataTypes.INTEGER,  defaultValue: 0 },
+  assessmentCompleted:   { type: DataTypes.BOOLEAN,  defaultValue: false }, // Entry-gate assessment flag
+  createdAt:             { type: DataTypes.DATE,     defaultValue: DataTypes.NOW }
 }, { tableName: 'student_profiles', timestamps: false });
 
 // ── Trainer Profile ───────────────────────────────────────────

@@ -1,4 +1,4 @@
-import React, { useContext } from 'react';
+import { useContext } from 'react';
 import { AssessmentContext } from '../context/AssessmentContext';
 import { 
   LayoutDashboard, 
@@ -13,48 +13,66 @@ import {
   Users,
   Compass,
   FileCheck,
-  ClipboardList
+  ClipboardList,
+  ClipboardCheck
 } from 'lucide-react';
 
 const Sidebar = ({ currentPage, setCurrentPage }) => {
-  const { currentUser, logoutStudent, students, isOnline } = useContext(AssessmentContext);
+  const { currentUser, logoutStudent, students, isOnline, entryAssessmentCompleted } = useContext(AssessmentContext);
 
   if (!currentUser) return null;
 
   const getMenuItems = () => {
     const certActive = currentUser.weeklyCertIssued;
     switch (currentUser.role) {
-      case 'student':
+      case 'student': {
+        // Full student menu — items marked `locked` when assessment gate not passed
+        const locked = !entryAssessmentCompleted;
         return [
-          { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
-          { id: 'quizhub', label: 'Quiz', icon: HelpCircle },
-          { id: 'coding', label: 'Code Sandbox', icon: Code2 },
-          { id: 'coding', label: 'Code Arena', icon: Code2, disabled: currentUser.completedCoding, badge: currentUser.completedCoding ? 'Done' : 'Active' },
-          { id: 'evaluation', label: 'My Analytics', icon: Award },
-          { id: 'certificate', label: 'Certificate', icon: FileCheck, disabled: !certActive, badge: certActive ? 'Ready' : 'Locked' }
+          {
+            id:    'entry-assessment',
+            label: 'Entry Assessment',
+            icon:  ClipboardCheck,
+            badge: locked ? 'Required' : 'Done',
+            locked: false // always accessible
+          },
+          { id: 'dashboard',   label: 'Dashboard',    icon: LayoutDashboard, locked },
+          { id: 'quizhub',     label: 'Quiz',          icon: HelpCircle,      locked },
+          { id: 'coding',      label: 'Code Sandbox',  icon: Code2,           locked },
+          { id: 'coding',      label: 'Code Arena',    icon: Code2,           locked: locked || currentUser.completedCoding,
+            disabled: !locked && currentUser.completedCoding,
+            badge: !locked && currentUser.completedCoding ? 'Done' : (locked ? undefined : 'Active') },
+          { id: 'evaluation',  label: 'My Analytics',  icon: Award,           locked },
+          { id: 'certificate', label: 'Certificate',   icon: FileCheck,
+            locked: locked || !certActive,
+            disabled: !locked && !certActive,
+            badge: !locked && certActive ? 'Ready' : (!locked && !certActive ? 'Locked' : undefined) }
         ];
+      }
       case 'staff':
         return [
-          { id: 'dashboard', label: 'Staff Dashboard', icon: LayoutDashboard },
-          { id: 'staff-directory', label: 'Student Directory', icon: Users },
-          { id: 'staff-keys', label: 'Teaching Answer Key', icon: BookOpen }
+          { id: 'dashboard',        label: 'Staff Dashboard',   icon: LayoutDashboard },
+          { id: 'staff-directory',  label: 'Student Directory', icon: Users },
+          { id: 'staff-keys',       label: 'Teaching Answer Key', icon: BookOpen },
+          { id: 'staff-assessment', label: 'Entry Assessment',  icon: ClipboardCheck }
         ];
       case 'hod':
         return [
-          { id: 'dashboard', label: 'HOD Overview', icon: LayoutDashboard },
-          { id: 'hod-analytics', label: 'Dept Performance', icon: Compass },
-          { id: 'hod-infractions', label: 'Security Flags', icon: ShieldCheck }
+          { id: 'dashboard',       label: 'HOD Overview',     icon: LayoutDashboard },
+          { id: 'hod-analytics',   label: 'Dept Performance', icon: Compass },
+          { id: 'hod-infractions', label: 'Security Flags',   icon: ShieldCheck }
         ];
       case 'admin':
         return [
-          { id: 'dashboard', label: 'Admin Terminal', icon: LayoutDashboard },
+          { id: 'dashboard',      label: 'Admin Terminal',    icon: LayoutDashboard },
           { id: 'admin-whitelist', label: 'Whitelist Control', icon: ClipboardList },
-          { id: 'admin-logs', label: 'Realtime Syslogs', icon: Terminal }
+          { id: 'admin-logs',     label: 'Realtime Syslogs',  icon: Terminal }
         ];
       default:
         return [];
     }
   };
+
 
   const menuItems = getMenuItems();
   const registeredCount = students.filter(s => s.registered).length;
@@ -166,14 +184,14 @@ const Sidebar = ({ currentPage, setCurrentPage }) => {
         {menuItems.map((item) => {
           const Icon = item.icon;
           const isActive = currentPage === item.id;
-          
+          const isLocked = item.locked === true;
+
           return (
             <button
-              key={item.id}
+              key={item.label}
               onClick={() => {
-                if (!item.disabled) setCurrentPage(item.id);
+                if (!isLocked && !item.disabled) setCurrentPage(item.id);
               }}
-              disabled={item.disabled}
               style={{
                 width: '100%',
                 display: 'flex',
@@ -182,37 +200,75 @@ const Sidebar = ({ currentPage, setCurrentPage }) => {
                 padding: '12px 16px',
                 background: isActive ? 'rgba(0, 191, 255, 0.08)' : 'transparent',
                 border: '1px solid',
-                borderColor: isActive ? 'rgba(0, 191, 255, 0.25)' : 'transparent',
+                borderColor: isLocked
+                  ? 'rgba(255,255,255,0.04)'
+                  : isActive ? 'rgba(0, 191, 255, 0.25)' : 'transparent',
                 borderRadius: '8px',
-                color: item.disabled ? 'var(--text-muted)80' : (isActive ? 'var(--primary-blue)' : 'var(--text-muted)'),
-                cursor: item.disabled ? 'not-allowed' : 'pointer',
+                color: isLocked
+                  ? 'rgba(120,130,150,0.45)'
+                  : item.disabled ? 'var(--text-muted)80'
+                  : isActive ? 'var(--primary-blue)' : 'var(--text-muted)',
+                cursor: (isLocked || item.disabled) ? 'not-allowed' : 'pointer',
                 textAlign: 'left',
                 transition: 'all 0.2s ease',
                 fontFamily: 'var(--font-cyber)',
                 fontWeight: isActive ? '600' : '400',
                 position: 'relative',
-                opacity: item.disabled ? 0.5 : 1
+                opacity: isLocked ? 0.38 : item.disabled ? 0.5 : 1,
+                pointerEvents: 'auto',
+                userSelect: 'none',
+              }}
+              onMouseEnter={(e) => {
+                if (!isLocked && !item.disabled && !isActive) {
+                  e.currentTarget.style.background = 'rgba(255,255,255,0.04)';
+                  e.currentTarget.style.borderColor = 'rgba(0,191,255,0.1)';
+                  e.currentTarget.style.color = '#fff';
+                }
+              }}
+              onMouseLeave={(e) => {
+                if (!isLocked && !item.disabled && !isActive) {
+                  e.currentTarget.style.background = 'transparent';
+                  e.currentTarget.style.borderColor = 'transparent';
+                  e.currentTarget.style.color = 'var(--text-muted)';
+                }
               }}
             >
               <Icon size={18} />
-              <span style={{ fontSize: '14px' }}>{item.label}</span>
-              {item.badge && (
+              <span style={{ fontSize: '14px', flex: 1 }}>{item.label}</span>
+              {isLocked ? (
+                <span style={{
+                  marginLeft: 'auto',
+                  fontSize: '11px',
+                  padding: '2px 7px',
+                  borderRadius: '100px',
+                  background: 'rgba(120,80,0,0.12)',
+                  border: '1px solid rgba(180,120,0,0.18)',
+                  color: 'rgba(180,130,40,0.7)',
+                  letterSpacing: '0.3px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '3px'
+                }}>
+                  🔒
+                </span>
+              ) : item.badge ? (
                 <span style={{
                   marginLeft: 'auto',
                   fontSize: '10px',
                   padding: '2px 8px',
                   borderRadius: '100px',
-                  background: item.badge === 'Done' ? 'rgba(16, 185, 129, 0.1)' : (item.badge === 'Ready' ? 'rgba(0, 191, 255, 0.1)' : 'rgba(245, 158, 11, 0.1)'),
+                  background: item.badge === 'Done' ? 'rgba(16, 185, 129, 0.1)' : item.badge === 'Ready' ? 'rgba(0, 191, 255, 0.1)' : item.badge === 'Required' ? 'rgba(239,68,68,0.1)' : 'rgba(245, 158, 11, 0.1)',
                   border: '1px solid',
-                  borderColor: item.badge === 'Done' ? 'rgba(16, 185, 129, 0.2)' : (item.badge === 'Ready' ? 'rgba(0, 191, 255, 0.2)' : 'rgba(245, 158, 11, 0.2)'),
-                  color: item.badge === 'Done' ? '#10b981' : (item.badge === 'Ready' ? 'var(--primary-blue)' : '#f59e0b')
+                  borderColor: item.badge === 'Done' ? 'rgba(16, 185, 129, 0.2)' : item.badge === 'Ready' ? 'rgba(0, 191, 255, 0.2)' : item.badge === 'Required' ? 'rgba(239,68,68,0.2)' : 'rgba(245, 158, 11, 0.2)',
+                  color: item.badge === 'Done' ? '#10b981' : item.badge === 'Ready' ? 'var(--primary-blue)' : item.badge === 'Required' ? '#ef4444' : '#f59e0b'
                 }}>
                   {item.badge}
                 </span>
-              )}
+              ) : null}
             </button>
           );
         })}
+
       </div>
 
       {/* User profile section at the bottom */}

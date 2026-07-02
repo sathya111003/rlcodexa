@@ -63,6 +63,9 @@ export const AssessmentProvider = ({ children }) => {
   const [modules, setModules] = useState([]);
   const [completedModules, setCompletedModules] = useState({});
 
+  // ── Entry Assessment gate state ───────────────────────────
+  const [entryAssessmentCompleted, setEntryAssessmentCompleted] = useState(false);
+
   // Check backend server status
   const checkStatus = async () => {
     try {
@@ -122,6 +125,59 @@ export const AssessmentProvider = ({ children }) => {
       setModules(await modRes.json());
     } catch (error) {
       console.error("Error loading backend data:", error);
+    }
+  };
+
+  // ── Check entry assessment completion status ──────────────
+  const checkEntryAssessmentStatus = async (studentId) => {
+    if (!studentId) return;
+    try {
+      const res  = await fetch(`${API_BASE_URL}/entry-assessment/status/${studentId}`);
+      const data = await res.json();
+      if (data.success) {
+        const completed = data.assessmentCompleted === true;
+        setEntryAssessmentCompleted(completed);
+        setCurrentUser(prev => {
+          if (!prev || (prev.studentId || prev.id) !== studentId) return prev;
+          const updated = { ...prev, assessmentCompleted: completed };
+          localStorage.setItem('currentUser', JSON.stringify(updated));
+          return updated;
+        });
+      }
+    } catch (e) {
+      console.error('Entry assessment status check failed:', e);
+    }
+  };
+
+  // ── Submit entry assessment (called from StudentAssessment page) ──
+  const submitEntryAssessment = async (entryAssessmentId, answers) => {
+    if (!currentUser) return { success: false, message: 'Not logged in.' };
+    try {
+      const res = await fetch(`${API_BASE_URL}/entry-assessment/submit`, {
+        method:  'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body:    JSON.stringify({
+          studentId:         currentUser.studentId || currentUser.id,
+          entryAssessmentId,
+          answers
+        })
+      });
+      const data = await res.json();
+      if (data.success) {
+        setEntryAssessmentCompleted(true);
+        setCurrentUser(prev => {
+          if (!prev) return prev;
+          const updated = { ...prev, assessmentCompleted: true };
+          localStorage.setItem('currentUser', JSON.stringify(updated));
+          return updated;
+        });
+        // Refresh student data so points/profile are current
+        await fetchBackendData();
+      }
+      return data;
+    } catch (e) {
+      console.error('Entry assessment submit error:', e);
+      return { success: false, message: 'Network error during submission.' };
     }
   };
 
@@ -288,8 +344,14 @@ export const AssessmentProvider = ({ children }) => {
             ...data.user,
             role: sessionRole
           };
+          const completed = data.user.assessmentCompleted === true;
+          setEntryAssessmentCompleted(completed);
           setCurrentUser(sessionUser);
           localStorage.setItem('currentUser', JSON.stringify(sessionUser));
+          // Check entry assessment status right after student login
+          if (sessionRole === 'student' || sessionRole === 'assessment') {
+            await checkEntryAssessmentStatus(data.user.studentId || data.user.id);
+          }
           await fetchBackendData();
           return { success: true, user: sessionUser, rewardAdded: data.rewardAdded };
         } else {
@@ -320,6 +382,8 @@ export const AssessmentProvider = ({ children }) => {
     }
     setCurrentUser(null);
     localStorage.removeItem('currentUser');
+    localStorage.removeItem('entryAssessmentCompleted');
+    setEntryAssessmentCompleted(false);
   };
 
   const updateQuizScore = async (score) => {
@@ -670,6 +734,35 @@ export const AssessmentProvider = ({ children }) => {
     }
   };
 
+  const updateStudentStatus = async (studentId, status) => {
+    if (isOnline) {
+      try {
+        const res = await fetch(`${API_BASE_URL}/admin/students/${studentId}/status`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ status })
+        });
+        const data = await res.json();
+        if (data.success) {
+          await fetchBackendData();
+          return { success: true };
+        }
+        return { success: false, message: data.message };
+      } catch (e) {
+        return { success: false, message: "Network error during status update." };
+      }
+    } else {
+      setStudents(prev => prev.map(s => {
+        if (s.id.toUpperCase() === studentId.toUpperCase()) {
+          return { ...s, status, registered: status === 'active' && !!s.password };
+        }
+        return s;
+      }));
+      addActivityLog("Admin Controller", "admin", "UPDATE_STUDENT_STATUS", `Changed student ${studentId} status to ${status}`);
+      return { success: true };
+    }
+  };
+
   const deleteStudent = async (studentId) => {
     if (isOnline) {
       try {
@@ -737,6 +830,10 @@ export const AssessmentProvider = ({ children }) => {
 
   return (
     <AssessmentContext.Provider value={{
+      entryAssessmentCompleted,
+      setEntryAssessmentCompleted,
+      checkEntryAssessmentStatus,
+      submitEntryAssessment,
       globalLoading,
       setGlobalLoading,
       students,
@@ -770,6 +867,7 @@ export const AssessmentProvider = ({ children }) => {
       calculateLevel,
       addActivityLog,
       approveStudent,
+      updateStudentStatus,
       deleteStudent,
       deleteStaff,
       deleteCollege,

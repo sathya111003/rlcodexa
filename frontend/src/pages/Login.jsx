@@ -10,7 +10,7 @@ const Login = ({ setCurrentPage }) => {
   const [error, setError] = useState('');
   const [streakPopup, setStreakPopup] = useState(false);
 
-  const handleLogin = (e) => {
+  const handleLogin = async (e) => {
     e.preventDefault();
     setError('');
 
@@ -19,17 +19,19 @@ const Login = ({ setCurrentPage }) => {
       return;
     }
 
-    const res = loginStudent(email.trim(), password, role);
+    const res = await loginStudent(email.trim(), password, role);
 
     if (res.success) {
+      const needsEntryAssessment = res.user?.role === 'student' && !res.user?.assessmentCompleted;
+      const nextPage = needsEntryAssessment ? 'entry-assessment' : 'dashboard';
       if (res.rewardAdded) {
         setStreakPopup(true);
         setTimeout(() => {
           setStreakPopup(false);
-          setCurrentPage('dashboard');
+          setCurrentPage(nextPage);
         }, 2500);
       } else {
-        setCurrentPage('dashboard');
+        setCurrentPage(nextPage);
       }
     } else {
       setError(res.message);

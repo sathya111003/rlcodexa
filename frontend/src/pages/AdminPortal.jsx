@@ -17,7 +17,7 @@ import {
 } from 'lucide-react';
 
 const AdminPortal = () => {
-  const { students, colleges, departments, batches, modules, setDepartments, setModules, setColleges, activityLogs, resetAllData, isOnline, refreshData, approveStudent, deleteStudent, deleteStaff, deleteCollege } = useContext(AssessmentContext);
+  const { students, colleges, departments, batches, modules, setDepartments, setModules, setColleges, activityLogs, resetAllData, isOnline, refreshData, approveStudent, updateStudentStatus, deleteStudent, deleteStaff, deleteCollege } = useContext(AssessmentContext);
   const [activeTab, setActiveTab] = useState('whitelist');
   const [filterType, setFilterType] = useState('all');
 
@@ -414,6 +414,11 @@ const AdminPortal = () => {
     }
   };
 
+  const handleStudentStatusChange = async (studentId, status) => {
+    const res = await updateStudentStatus(studentId, status);
+    if (!res.success) alert(res.message || "Unable to update student status.");
+  };
+
   const renderWhitelist = () => (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
       <div className="glass-panel" style={{ padding: '20px' }}>
@@ -471,6 +476,7 @@ const AdminPortal = () => {
                 <th>Name</th>
                 <th>Department</th>
                 <th>Registered</th>
+                <th>Status</th>
                 <th>Quiz Status</th>
                 <th>Coding Status</th>
                 <th>Security Rating</th>
@@ -486,6 +492,18 @@ const AdminPortal = () => {
                     <span style={{ color: student.registered ? '#10b981' : 'var(--text-muted)', display: 'flex', gap: '4px', alignItems: 'center', fontSize: '13px' }}>
                       <CheckCircle2 size={14} /> {student.registered ? 'Active' : 'Unregistered'}
                     </span>
+                  </td>
+                  <td>
+                    <select
+                      className="cyber-select"
+                      value={student.status || (student.registered ? 'active' : 'inactive')}
+                      onChange={(e) => handleStudentStatusChange(student.id, e.target.value)}
+                      style={{ minWidth: '110px', padding: '6px 8px', fontSize: '12px' }}
+                    >
+                      <option value="active">Active</option>
+                      <option value="inactive">Inactive</option>
+                      <option value="pending">Pending</option>
+                    </select>
                   </td>
                   <td>
                     {student.completedQuiz ? (
