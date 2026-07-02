@@ -5,7 +5,7 @@ import './BulkUpload.css';
 import { DB_MODULES } from '../pages/DatabaseSQL';
 import { CF_MODULES } from '../pages/ComputerFundamentals';
 import { CODING_LANGUAGES, PYTHON_MODULES, JAVA_MODULES, SQL_MODULES, DSA_MODULES } from '../data/codingModules';
-import { APTITUDE_MODULES } from '../data/aptitudeModules';
+import { APTITUDE_MODULES } from '../data/aptitude';
 
 const BulkUpload = ({ onComplete }) => {
   const { isOnline, addActivityLog, modules, setModules, departments, currentUser } = useContext(AssessmentContext);

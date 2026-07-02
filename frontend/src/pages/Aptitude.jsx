@@ -1,7 +1,7 @@
 import React, { useContext } from 'react';
 import { AssessmentContext } from '../context/AssessmentContext';
 import { Brain, ArrowLeft } from 'lucide-react';
-import { APTITUDE_MODULES } from '../data/aptitudeModules';
+import { APTITUDE_MODULES } from '../data/aptitude';
 import { useAssessment } from '../hooks/useAssessment';
 import ModuleSelection from '../components/quiz/ModuleSelection';
 import SubModuleSelection from '../components/quiz/SubModuleSelection';
