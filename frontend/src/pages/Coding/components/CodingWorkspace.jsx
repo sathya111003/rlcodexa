@@ -1,0 +1,203 @@
+import React from 'react';
+import { useCodingWorkspace } from '../hooks/useCodingWorkspace';
+import styles from '../styles/WorkspaceStyle';
+import SecureMonitor from '../../../components/SecureMonitor';
+import TestCasesPanel from './TestCasesPanel';
+import Editor from '@monaco-editor/react';
+import { Play, Send, Clock, ArrowLeft, Terminal, ShieldAlert } from 'lucide-react';
+
+const CodingWorkspace = ({
+  selectedSubSubModule,
+  selectedSubModule,
+  language,
+  selectedLanguage,
+  onExitWorkspace
+}) => {
+  const {
+    activeQuestionIdx,
+    setActiveQuestionIdx,
+    answersCode,
+    setAnswersCode,
+    testStatus,
+    globalTimer,
+    isSubmitting,
+    logs,
+    consoleTab,
+    setConsoleTab,
+    activeQuestion,
+    activeStatus,
+    activeQuestions,
+    handleRunCode,
+    handleSubmitCoding
+  } = useCodingWorkspace({
+    selectedSubSubModule,
+    selectedSubModule,
+    language,
+    onExitWorkspace
+  });
+
+  const formatTime = (secs) => {
+    const mins = Math.floor(secs / 60);
+    const remainder = secs % 60;
+    return `${mins.toString().padStart(2, '0')}:${remainder.toString().padStart(2, '0')}`;
+  };
+
+  const activeSubModule = selectedSubSubModule || selectedSubModule;
+
+  return (
+    <div style={{ height: 'calc(100vh - 60px)', display: 'flex', flexDirection: 'column', gap: '16px', animation: 'fadeIn 0.2s ease' }}>
+      <SecureMonitor active={!isSubmitting} />
+
+      {/* Header bar */}
+      <div className="page-header" style={{ marginBottom: 0, flexShrink: 0 }}>
+        <div>
+          <div className="cyber-badge" style={{ marginBottom: '4px' }}>
+            {selectedLanguage.icon} {selectedLanguage.title} / {activeSubModule.title}
+          </div>
+          <h1 className="page-title" style={{ fontSize: '20px', margin: 0 }}>
+            {activeSubModule.title} <span>Workspace</span>
+          </h1>
+        </div>
+
+        <div style={{ display: 'flex', gap: '12px', alignItems: 'center' }}>
+          <button className="btn-cyber-outline" onClick={onExitWorkspace} style={{ padding: '6px 14px', fontSize: '12px' }}>
+            <ArrowLeft size={14} style={{ marginRight: '4px' }} /> Exit
+          </button>
+          <div className="glass-panel neon-border-cyan" style={{ padding: '6px 14px', display: 'flex', alignItems: 'center', gap: '6px' }}>
+            <Clock size={14} color="var(--secondary-cyan)" />
+            <span style={{ fontSize: '12px', fontFamily: 'var(--font-code)', color: '#fff', fontWeight: 'bold' }}>
+              {formatTime(globalTimer)}
+            </span>
+          </div>
+          <button className="btn-cyber-outline" onClick={handleRunCode} style={{ padding: '6px 14px', fontSize: '12px' }}>
+            <Play size={14} style={{ marginRight: '4px' }} /> Run Code
+          </button>
+          <button className="btn-neon" onClick={handleSubmitCoding} style={{ padding: '6px 16px', fontSize: '12px', background: 'linear-gradient(135deg, var(--secondary-cyan), var(--primary-blue))' }}>
+            Submit <Send size={14} style={{ marginLeft: '4px' }} />
+          </button>
+        </div>
+      </div>
+
+      {/* Main split workspace */}
+      <div style={styles.workspace}>
+        
+        {/* LEFT PANEL: Challenges List + Prompt */}
+        <div style={styles.leftSide}>
+          {/* Challenge Tabs */}
+          <div style={styles.challengeSidebar}>
+            {activeQuestions.map((q, idx) => {
+              const isSelected = activeQuestionIdx === idx;
+              const status = testStatus[idx];
+              const isPassed = status?.hasRun && status.passed === 3;
+              return (
+                <button
+                  key={q.id}
+                  onClick={() => setActiveQuestionIdx(idx)}
+                  style={{
+                    ...styles.challengeBtn,
+                    borderColor: isSelected ? 'var(--primary-blue)' : 'rgba(255, 255, 255, 0.05)',
+                    background: isSelected ? 'rgba(0, 191, 255, 0.08)' : 'rgba(15, 23, 42, 0.4)',
+                    fontWeight: isSelected ? 'bold' : 'normal'
+                  }}
+                >
+                  <span>{idx + 1}. {q.title}</span>
+                  <span style={{
+                    color: isPassed ? '#10b981' : '#f59e0b',
+                    fontSize: '10px',
+                    fontWeight: 'bold'
+                  }}>
+                    ({status?.hasRun ? `${status.passed}/3` : '0/3'})
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Problem description panel */}
+          <div className="glass-panel" style={styles.promptPanel}>
+            <h3 style={styles.qTitle}>
+              {activeQuestion?.title}
+              <span style={{
+                ...styles.difficulty,
+                background: 'rgba(16, 185, 129, 0.1)',
+                color: '#10b981'
+              }}>
+                Easy
+              </span>
+            </h3>
+            
+            <p style={styles.qDesc}>{activeQuestion?.desc}</p>
+            
+            <div>
+              <div style={styles.sectionLabel}>Example Test Case</div>
+              <div style={styles.exampleBlock}>
+                <span style={{ color: 'var(--primary-blue)' }}>Input:</span> {activeQuestion?.inputExample}<br />
+                <span style={{ color: 'var(--secondary-cyan)' }}>Output:</span> {activeQuestion?.outputExample}
+              </div>
+            </div>
+
+            <div>
+              <div style={styles.sectionLabel}>Constraints</div>
+              <ul style={{ paddingLeft: '16px', fontSize: '12px', color: 'var(--text-muted)', margin: 0, lineHeight: '1.6' }}>
+                {activeQuestion?.constraints.map((c, i) => (
+                  <li key={i}>{c}</li>
+                ))}
+              </ul>
+            </div>
+            
+            <div style={{ marginTop: 'auto', paddingTop: '16px', display: 'flex', gap: '6px', alignItems: 'center', color: '#ef4444', fontSize: '11px', fontWeight: 'bold' }}>
+              <ShieldAlert size={12} /> Proctor Active. All tabs switches are evaluated.
+            </div>
+          </div>
+        </div>
+
+        {/* RIGHT PANEL: Editor + Testcases console */}
+        <div style={styles.rightSide}>
+          {/* Editor Container */}
+          <div style={styles.editorWrapper}>
+            <div style={styles.editorHeader}>
+              <span style={styles.editorTitle}>
+                <Terminal size={12} color="var(--primary-blue)" /> CODE_COMPILER
+              </span>
+              <span style={{ fontSize: '10px', color: 'var(--text-muted)', textTransform: 'uppercase' }}>
+                Language: {language}
+              </span>
+            </div>
+            <div style={{ flexGrow: 1, overflow: 'hidden' }}>
+              <Editor
+                height="100%"
+                language={language === 'javascript' ? 'javascript' : language === 'python' ? 'python' : language === 'java' ? 'java' : 'sql'}
+                theme="vs-dark"
+                value={answersCode[activeQuestionIdx] || ''}
+                onChange={(val) => {
+                  setAnswersCode(prev => ({ ...prev, [activeQuestionIdx]: val }));
+                }}
+                options={{
+                  minimap: { enabled: false },
+                  fontSize: 13.5,
+                  fontFamily: "'Fira Code', 'Cascadia Code', 'Consolas', monospace",
+                  lineNumbers: 'on',
+                  scrollBeyondLastLine: false,
+                  automaticLayout: true,
+                  tabSize: 4,
+                  padding: { top: 12, bottom: 12 }
+                }}
+              />
+            </div>
+          </div>
+
+          {/* Tabbed Console Panel */}
+          <TestCasesPanel
+            logs={logs}
+            testCases={activeStatus.testCases || []}
+            activeTab={consoleTab}
+            setActiveTab={setConsoleTab}
+          />
+        </div>
+
+      </div>
+    </div>
+  );
+};
+
+export default React.memo(CodingWorkspace);
