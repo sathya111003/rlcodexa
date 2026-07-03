@@ -4,7 +4,7 @@ import styles from '../styles/WorkspaceStyle';
 import SecureMonitor from '../../../components/SecureMonitor';
 import TestCasesPanel from './TestCasesPanel';
 import Editor from '@monaco-editor/react';
-import { Play, Send, Clock, ArrowLeft, Terminal, ShieldAlert } from 'lucide-react';
+import { Play, Send, Clock, ArrowLeft, Terminal, ShieldAlert, Loader2, FlaskConical } from 'lucide-react';
 
 const CodingWorkspace = ({
   selectedSubSubModule,
@@ -24,6 +24,7 @@ const CodingWorkspace = ({
     logs,
     consoleTab,
     setConsoleTab,
+    executionPhase,
     activeQuestion,
     activeStatus,
     activeQuestions,
@@ -69,8 +70,28 @@ const CodingWorkspace = ({
               {formatTime(globalTimer)}
             </span>
           </div>
-          <button className="btn-cyber-outline" onClick={handleRunCode} style={{ padding: '6px 14px', fontSize: '12px' }}>
-            <Play size={14} style={{ marginRight: '4px' }} /> Run Code
+          <button
+            id="btn-run-code"
+            className="btn-cyber-outline"
+            onClick={handleRunCode}
+            disabled={executionPhase !== 'idle'}
+            style={{
+              padding: '6px 14px',
+              fontSize: '12px',
+              opacity: executionPhase !== 'idle' ? 0.7 : 1,
+              cursor: executionPhase !== 'idle' ? 'not-allowed' : 'pointer',
+              display: 'flex', alignItems: 'center', gap: '6px'
+            }}
+          >
+            {executionPhase === 'running_code' && (
+              <Loader2 size={14} style={{ animation: 'spin 1s linear infinite' }} />
+            )}
+            {executionPhase === 'running_tests' && (
+              <FlaskConical size={14} style={{ animation: 'spin 1s linear infinite' }} />
+            )}
+            {executionPhase === 'idle' && <Play size={14} />}
+            {executionPhase === 'running_code' ? 'Compiling...' :
+             executionPhase === 'running_tests' ? 'Testing...' : 'Run Code'}
           </button>
           <button className="btn-neon" onClick={handleSubmitCoding} style={{ padding: '6px 16px', fontSize: '12px', background: 'linear-gradient(135deg, var(--secondary-cyan), var(--primary-blue))' }}>
             Submit <Send size={14} style={{ marginLeft: '4px' }} />

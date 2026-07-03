@@ -48,9 +48,26 @@ const TestCasesPanel = ({ logs, testCases, activeTab, setActiveTab }) => {
       {/* Console Output Workspace */}
       <div style={styles.consoleBody}>
         {activeTab === 'logs' ? (
-          <pre style={{ margin: 0, whiteSpace: 'pre-wrap', fontFamily: 'var(--font-code)' }}>
-            {logs || 'No output logs yet. Press "Run Code" to compile.'}
-          </pre>
+          <div style={{ margin: 0, fontFamily: 'var(--font-code)', fontSize: '12.5px', lineHeight: '1.7' }}>
+            {(logs || 'No output logs yet. Press "Run Code" to compile.').split('\n').map((line, i) => {
+              let color = 'rgba(255,255,255,0.82)';
+              if (line.trim().startsWith('Input  :') || line.trim().startsWith('Input:')) color = '#60a5fa';
+              else if (line.trim().startsWith('Console:')) color = '#4ade80';
+              else if (line.trim().startsWith('Output :') || line.trim().startsWith('Output:')) color = '#22d3ee';
+              else if (line.trim().startsWith('Error  :') || line.trim().startsWith('[ERROR]') || line.trim().startsWith('[NETWORK')) color = '#f87171';
+              else if (line.trim().startsWith('Time   :') || line.trim().startsWith('Time:')) color = '#fbbf24';
+              else if (line.includes('✓ Passed')) color = '#4ade80';
+              else if (line.includes('✗ Failed') || line.includes('✗ Error')) color = '#f87171';
+              else if (line.trim().startsWith('RESULT')) color = '#22d3ee';
+              else if (line.startsWith('▶') || line.startsWith('⚙')) color = '#a78bfa';
+              else if (line.startsWith('─')) color = 'rgba(255,255,255,0.15)';
+              return (
+                <div key={i} style={{ color, whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>
+                  {line || '\u00a0'}
+                </div>
+              );
+            })}
+          </div>
         ) : (
           <div style={styles.testCaseContainer}>
             {/* Test Case Selection Tabs */}

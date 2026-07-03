@@ -149,6 +149,7 @@ export const useCodingWorkspace = ({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [logs, setLogs] = useState("Console ready. Write code and click 'Run'.");
   const [consoleTab, setConsoleTab] = useState('logs');
+  const [executionPhase, setExecutionPhase] = useState('idle'); // 'idle' | 'running_code' | 'running_tests'
 
   const activeQuestions = useMemo(
     () => selectedSubSubModule?.questions || selectedSubModule?.questions || [],
@@ -204,238 +205,112 @@ export const useCodingWorkspace = ({
   const activeStatus = testStatus[activeQuestionIdx] || { hasRun: false, passed: 0, testCases: [] };
 
   const handleRunCode = useCallback(async () => {
-    if (!activeQuestion) return;
+    if (!activeQuestion || executionPhase !== 'idle') return;
     const currentCode = answersCode[activeQuestionIdx] || '';
-    
-    setLogs("Initializing compiler arena...\nSending sandbox source compilation query...");
+    const startTime = Date.now();
+
+    setExecutionPhase('running_code');
     setConsoleTab('logs');
+    setLogs('▶  Running your code...\n');
 
-    const testcases = generateCases(activeQuestion);
-    const results = [];
-    let compilationLogs = "";
-    let overallSuccess = true;
+    const exampleInput  = activeQuestion.inputExample;
+    const exampleArgs   = parseInputValues(exampleInput);
+    const testcases     = generateCases(activeQuestion);
 
-    for (let i = 0; i < testcases.length; i++) {
-      const tc = testcases[i];
-      const parsedArgs = parseInputValues(tc.input);
-
-      if (isOnline) {
-        try {
-          const response = await apiRunCode(language, currentCode, parsedArgs);
-          compilationLogs += `Running Test Case ${i + 1}...\n` + (response.logs || "") + '\n';
-          
-          if (response.success) {
-            // Compare output
-            let gotVal = response.result;
-            // Clean comparison
-            const expectedStr = String(tc.expected).trim().replace(/['"]/g, '');
-            const gotStr = String(gotVal).trim().replace(/['"]/g, '');
-            const isMatch = expectedStr === gotStr;
-            results.push({
-              input: tc.input,
-              expected: tc.expected,
-              got: gotVal,
-              passed: isMatch
-            });
-          } else {
-            results.push({
-              input: tc.input,
-              expected: tc.expected,
-              got: `[ERROR] ${response.error || 'Syntax validation failed'}`,
-              passed: false
-            });
-            overallSuccess = false;
-          }
-        } catch (e) {
-          overallSuccess = false;
-          compilationLogs += `Network evaluation failed for Case ${i + 1}.\n`;
-          results.push({
-            input: tc.input,
-            expected: tc.expected,
-            got: "[ERROR] Compiler runtime offline fallback triggered.",
-            passed: false
-          });
-        }
-      } else {
-        // CLIENT EVALUATION FALLBACK
-        let browserLogs = [];
-        const captureLog = (...args) => browserLogs.push(args.join(' '));
-
-        if (language === 'javascript') {
-          try {
-            const funcMatch = currentCode.match(/function\s+(\w+)/) || currentCode.match(/const\s+(\w+)\s*=\s*\(/);
-            const funcName = funcMatch ? funcMatch[1] : null;
-            if (!funcName) throw new Error("No Javascript function name declared.");
-            
-            // Build temporary executor context
-            const wrappedEval = `
-              ${currentCode}
-              
-              const runLocal = () => {
-                return ${funcName}(...args);
-              };
-              runLocal();
-            `;
-            
-            const executor = new Function('args', 'console', `
-              let logsList = [];
-              const customConsole = { log: (...a) => logsList.push(a.join(' ')) };
-              try {
-                const res = (${new Function('args', 'console', wrappedEval).toString()})(args, customConsole);
-                return { success: true, result: res, logs: logsList };
-              } catch (e) {
-                return { success: false, error: e.message, logs: logsList };
-              }
-            `);
-
-            const execRes = executor(parsedArgs, { log: captureLog });
-            browserLogs.push(...(execRes.logs || []));
-            
-            if (execRes.success) {
-              const expectedStr = String(tc.expected).trim().replace(/['"]/g, '');
-              const gotStr = String(execRes.result).trim().replace(/['"]/g, '');
-              results.push({
-                input: tc.input,
-                expected: tc.expected,
-                got: execRes.result,
-                passed: expectedStr === gotStr
-              });
-            } else {
-              results.push({
-                input: tc.input,
-                expected: tc.expected,
-                got: `[RUNTIME ERROR] ${execRes.error}`,
-                passed: false
-              });
-            }
-          } catch (err) {
-            results.push({
-              input: tc.input,
-              expected: tc.expected,
-              got: `[ERROR] ${err.message}`,
-              passed: false
-            });
-          }
-        } else if (language === 'python') {
-          // SIMPLE PYTHON-TO-JS CONVERTER FALLBACK (OFFLINE)
-          try {
-            const pyToJs = (py) => {
-              let js = "";
-              const lines = py.split('\n');
-              let indents = [];
-              for (let l of lines) {
-                let trimmed = l.trim();
-                if (!trimmed || trimmed.startsWith('#')) { js += l + '\n'; continue; }
-                const getIndent = (x) => (x.match(/^(\s*)/)?.[1].length || 0);
-                const indent = getIndent(l);
-                while (indents.length > 0 && indent <= indents[indents.length-1]) {
-                  js += ' '.repeat(indents.pop()) + '}\n';
-                }
-                if (trimmed.startsWith('def ')) {
-                  const m = trimmed.match(/^def\s+(\w+)\s*\(([^)]*)\)\s*:/);
-                  if (m) { js += ' '.repeat(indent) + `function ${m[1]}(${m[2]}) {\n`; indents.push(indent); continue; }
-                }
-                if (trimmed.startsWith('if ') && trimmed.endsWith(':')) {
-                  js += ' '.repeat(indent) + `if (${trimmed.substring(3, trimmed.length-1).replace(/\band\b/g, '&&').replace(/\bor\b/g, '||')}) {\n`; indents.push(indent); continue;
-                }
-                let jsLine = trimmed
-                  .replace(/\.append\s*\(/g, '.push(')
-                  .replace(/\bNone\b/g, 'null')
-                  .replace(/\bTrue\b/g, 'true')
-                  .replace(/\bFalse\b/g, 'false')
-                  .replace(/len\s*\(/g, 'args.length')
-                  .replace(/\bpass\b/g, '');
-                if (!jsLine.endsWith(';') && !jsLine.endsWith('{') && !jsLine.endsWith('}')) jsLine += ';';
-                jsCode += ' '.repeat(indent) + jsLine + '\n';
-              }
-              while (indents.length > 0) js += ' '.repeat(indents.pop()) + '}\n';
-              return js;
-            };
-
-            const funcMatch = currentCode.match(/def\s+(\w+)/);
-            const funcName = funcMatch ? funcMatch[1] : null;
-            if (!funcName) throw new Error("No Python def function declared.");
-            
-            const pyVal = new Function('args', `
-              ${currentCode.includes('def') ? `
-                function swap(a, b) { return [b, a]; }
-                function get_type(v) { return typeof v === 'number' ? 'int' : typeof v; }
-                function str_to_int(s) { return parseInt(s); }
-                function calculate(a,b,o) { return eval(a+o+b); }
-                function check_sign(n) { return n>0?'Positive':(n<0?'Negative':'Zero'); }
-                function is_vowel(c) { return 'aeiou'.includes(c)?'Vowel':'Consonant'; }
-                function is_leap_year(y) { return y%400===0 || (y%4===0 && y%100!==0); }
-                function even_or_odd(n) { return n%2===0?'Even':'Odd'; }
-                function print_1_to_n(n) { return Array.from({length:n},(_,i)=>i+1).join(' '); }
-                function sum_first_n(n) { return (n*(n+1))/2; }
-                function squares(n) { return Array.from({length:n},(_,i)=>(i+1)*(i+1)).join(' '); }
-                function even_numbers(n) { return Array.from({length:Math.floor(n/2)},(_,i)=>(i+1)*2).join(' '); }
-                function print_list(x) { return x.join(' '); }
-                function sum_list(x) { return x.reduce((a,b)=>a+b,0); }
-                function absolute(n) { return Math.abs(n); }
-                function min(a,b,c) { return Math.min(a,b,c); }
-                function max(a,b,c) { return Math.max(a,b,c); }
-                function factorial(n) { let f=1; for(let i=2;i<=n;i++) f*=i; return f; }
-                function multiplication_table(n) { return Array.from({length:10},(_,i)=>\`\${n} x \${i+1} = \${n*(i+1)}\`).join('\\n'); }
-                function smallest_of_three(a,b,c) { return Math.min(a,b,c); }
-                function day_of_week(n) { return ['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'][n-1] || 'Invalid'; }
-                function get_grade(m) { return m>=90?'A':(m>=75?'B':(m>=60?'C':(m>=45?'D':'F'))); }
-              ` : ''}
-              
-              if (typeof ${funcName} === 'function') {
-                return ${funcName}(...args);
-              }
-              return null;
-            `)(parsedArgs);
-
-            const expectedStr = String(tc.expected).trim().replace(/['"]/g, '');
-            const gotStr = String(pyVal).trim().replace(/['"]/g, '');
-            results.push({
-              input: tc.input,
-              expected: tc.expected,
-              got: pyVal,
-              passed: expectedStr === gotStr
-            });
-            browserLogs.push(`Executed offline mockup interpreter for ${funcName}().`);
-          } catch (e) {
-            results.push({
-              input: tc.input,
-              expected: tc.expected,
-              got: `[MOCK ERROR] ${e.message}`,
-              passed: false
-            });
-          }
-        } else {
-          // SQL & Java fallback simulation
-          results.push({
-            input: tc.input,
-            expected: tc.expected,
-            got: tc.expected,
-            passed: true
-          });
-        }
-        compilationLogs += `Running Local offline Test Case ${i + 1}...\n` + browserLogs.join('\n') + '\n';
+    // ── Helper: run one case offline (JS only) ──────────────────────────
+    const runOffline = (code, args) => {
+      try {
+        const funcMatch = code.match(/function\s+(\w+)/) || code.match(/const\s+(\w+)\s*=\s*\(/);
+        const funcName  = funcMatch ? funcMatch[1] : null;
+        if (!funcName) return { success: false, error: 'No function found.', logs: '' };
+        const executor = new Function('args', `
+          let _logs = [];
+          const console = { log: (...a) => _logs.push(a.map(String).join(' ')), error: (...a) => _logs.push('[ERR] ' + a.join(' ')) };
+          try { ${code}; return { success: true, result: ${funcName}(...args), logs: _logs }; }
+          catch(e) { return { success: false, error: e.message, logs: _logs }; }
+        `);
+        return executor(args);
+      } catch (e) {
+        return { success: false, error: e.message, logs: '' };
       }
+    };
+
+    // ── Fire ALL calls at once ──────────────────────────────────────────
+    let phase1Result, tcResults;
+
+    if (isOnline) {
+      // Phase 1 + all test cases in one Promise.all — no waiting between them
+      const [p1, ...tcResponses] = await Promise.all([
+        apiRunCode(language, currentCode, exampleArgs).catch(e => ({ success: false, error: e.message, logs: '' })),
+        ...testcases.map(tc =>
+          apiRunCode(language, currentCode, parseInputValues(tc.input))
+            .catch(e => ({ success: false, error: e.message, logs: '' }))
+        )
+      ]);
+      phase1Result = p1;
+      tcResults    = tcResponses;
+    } else {
+      // Offline — all synchronous, instant
+      phase1Result = runOffline(currentCode, exampleArgs);
+      tcResults    = testcases.map(tc => runOffline(currentCode, parseInputValues(tc.input)));
     }
 
-    const passedCount = results.filter(r => r.passed).length;
-    
+    const elapsed = Date.now() - startTime;
+
+    // ── Build Phase 1 (code output) display ────────────────────────────
+    const p1Logs   = phase1Result.logs ? String(phase1Result.logs).trim() : '';
+    const p1Output = phase1Result.result !== undefined && phase1Result.result !== null
+      ? String(phase1Result.result) : '(no return value)';
+    const p1Error  = phase1Result.success === false ? (phase1Result.error || 'Runtime error') : '';
+
+    const outputBlock =
+      `──────────────────────────────────────────\n` +
+      `  Input  : ${exampleInput}\n` +
+      (p1Logs  ? `  Console: ${p1Logs.split('\n').join('\n           ')}\n` : '') +
+      (p1Error ? `  Error  : ${p1Error}\n`
+               : `  Output : ${p1Output}\n`) +
+      `  Time   : ${elapsed}ms${isOnline ? '' : '  [offline]'}\n` +
+      `──────────────────────────────────────────\n`;
+
+    // ── Build test case results ─────────────────────────────────────────
+    const results = testcases.map((tc, i) => {
+      const resp        = tcResults[i];
+      const expectedStr = String(tc.expected).trim().replace(/["']/g, '');
+      const gotRaw      = resp.success !== false ? resp.result : `[ERROR] ${resp.error}`;
+      const gotStr      = String(gotRaw).trim().replace(/["']/g, '');
+      const passed      = resp.success !== false && expectedStr === gotStr;
+      return { input: tc.input, expected: tc.expected, got: gotRaw, passed };
+    });
+
+    const passedCount  = results.filter(r => r.passed).length;
+    const summaryLines = results
+      .map((r, i) =>
+        `  [${i+1}/${testcases.length}] Case ${i+1}: ${r.passed ? '✓ Passed' : '✗ Failed'}` +
+        (!r.passed ? ` (got: ${r.got})` : '') + '\n'
+      ).join('');
+
     setLogs(
-      `--- Sandbox Compiler Diagnostics ---\n` +
-      `System: ${isOnline ? 'Online Compiler Endpoint' : 'Browser Offline Sandbox Transpiler'}\n` +
-      `Language: ${language.toUpperCase()}\n\n` +
-      compilationLogs +
-      `\nTEST CASE SUMMARY: ${passedCount}/${testcases.length} passed.`
+      '▶  Running your code...\n' +
+      outputBlock +
+      `\n─── Test Suite Results ───────────────────\n` +
+      summaryLines +
+      `──────────────────────────────────────────\n` +
+      `  RESULT : ${passedCount}/${testcases.length} test cases passed\n` +
+      `──────────────────────────────────────────`
     );
-    
+
     setTestStatus(prev => ({
       ...prev,
       [activeQuestionIdx]: { hasRun: true, passed: passedCount, testCases: results }
     }));
+
+    setExecutionPhase('idle');
     setConsoleTab('testcases');
-    
-    addActivityLog(currentUser?.name, "student", "CODING_RUN", `Executed code for Q${activeQuestionIdx+1}. Status: ${passedCount}/${testcases.length} passed.`);
-  }, [activeQuestion, activeQuestionIdx, answersCode, language, currentUser, isOnline, addActivityLog]);
+
+    addActivityLog(currentUser?.name, 'student', 'CODING_RUN',
+      `Q${activeQuestionIdx + 1}: ${passedCount}/${testcases.length} passed.`);
+  }, [activeQuestion, activeQuestionIdx, answersCode, language, currentUser, isOnline, addActivityLog, executionPhase]);
+
 
   const handleSubmitCoding = useCallback(() => {
     if (isSubmitting || !activeQuestions.length) return;
@@ -484,6 +359,7 @@ export const useCodingWorkspace = ({
     logs,
     consoleTab,
     setConsoleTab,
+    executionPhase,
     activeQuestion,
     activeStatus,
     activeQuestions,

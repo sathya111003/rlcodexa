@@ -1,4 +1,5 @@
 import { loopsModule } from './pythonLoops';
+import { pythonDataStructuresModule } from './pythonDataStructures';
 
 export const PYTHON_MODULES = [
   loopsModule,
@@ -1075,77 +1076,7 @@ export const PYTHON_MODULES = [
       }
     ]
   },
-  {
-    id: 'collections',
-    title: 'Lists, Tuples, Sets, Dictionaries',
-    icon: '🗂️',
-    subModules: [
-      {
-        id: 'coll-list',
-        title: 'Lists & Tuples',
-        questions: [
-          {
-            id: 'coll-list-1',
-            title: 'Find Second Largest',
-            desc: 'Write a function that finds the second largest element in a list of integers.',
-            inputExample: 'nums = [3, 1, 4, 1, 5, 9, 2]',
-            outputExample: '5',
-            constraints: ['2 <= list length <= 10^4', '-10^6 <= elements <= 10^6'],
-            templates: {
-              python: `def second_largest(nums):\n    unique = sorted(set(nums))\n    return unique[-2] if len(unique) >= 2 else None\n`,
-              javascript: `function secondLargest(nums) {\n    const unique = [...new Set(nums)].sort((a, b) => a - b);\n    return unique.length >= 2 ? unique[unique.length - 2] : null;\n}\n`
-            },
-            verifyKeyword: (code) => code.includes('sorted') || code.includes('sort')
-          },
-          {
-            id: 'coll-list-2',
-            title: 'List Average',
-            desc: 'Write a function that computes the average of a list of numbers. Return 0 for empty lists.',
-            inputExample: 'nums = [10, 20, 30]',
-            outputExample: '20.0',
-            constraints: ['0 <= list length <= 10^4'],
-            templates: {
-              python: `def list_average(nums):\n    return sum(nums) / len(nums) if nums else 0\n`,
-              javascript: `function listAverage(nums) {\n    return nums.length ? nums.reduce((a, b) => a + b, 0) / nums.length : 0;\n}\n`
-            },
-            verifyKeyword: (code) => code.includes('sum') || code.includes('reduce') || code.includes('/')
-          }
-        ]
-      },
-      {
-        id: 'coll-set-dict',
-        title: 'Sets & Dictionaries',
-        questions: [
-          {
-            id: 'coll-set-1',
-            title: 'Remove Duplicates',
-            desc: 'Write a function that removes duplicate values from a list while preserving order.',
-            inputExample: 'nums = [1, 2, 2, 3, 1, 4]',
-            outputExample: '[1, 2, 3, 4]',
-            constraints: ['1 <= list length <= 1000'],
-            templates: {
-              python: `def remove_duplicates(nums):\n    seen = set()\n    result = []\n    for x in nums:\n        if x not in seen:\n            seen.add(x)\n            result.append(x)\n    return result\n`,
-              javascript: `function removeDuplicates(nums) {\n    return [...new Set(nums)];\n}\n`
-            },
-            verifyKeyword: (code) => code.includes('set') || code.includes('Set')
-          },
-          {
-            id: 'coll-dict-1',
-            title: 'Word Frequency',
-            desc: 'Write a function that takes a sentence string and returns a dictionary/map of word frequencies.',
-            inputExample: 's = "the quick brown fox jumps over the lazy dog"',
-            outputExample: '{the: 2, quick: 1, brown: 1, fox: 1, jumps: 1, over: 1, lazy: 1, dog: 1}',
-            constraints: ['1 <= s.length <= 10000'],
-            templates: {
-              python: `def word_frequency(s):\n    words = s.split()\n    freq = {}\n    for w in words:\n        freq[w] = freq.get(w, 0) + 1\n    return freq\n`,
-              javascript: `function wordFrequency(s) {\n    const words = s.split(' ');\n    const freq = {};\n    for (let w of words) {\n        freq[w] = (freq[w] || 0) + 1;\n    }\n    return freq;\n}\n`
-            },
-            verifyKeyword: (code) => code.includes('freq') || code.includes('get') || code.includes('split')
-          }
-        ]
-      }
-    ]
-  },
+  pythonDataStructuresModule,
   {
     id: 'exception-handling',
     title: 'Exception Handling',
