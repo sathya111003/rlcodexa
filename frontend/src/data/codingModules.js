@@ -1939,6 +1939,7 @@ const SQL_MODULES = [
 ];
 export { SQL_MODULES };
 export { DSA_MODULES };
+export { JS_MODULES };
 
 export const CODING_LANGUAGES = [
   {
@@ -1956,6 +1957,14 @@ export const CODING_LANGUAGES = [
     description: 'Java is a class-based, object-oriented language designed for portability. Learn Java syntax, OOP concepts, control flow, and exception handling.',
     color: '#ED8B00',
     modules: JAVA_MODULES
+  },
+  {
+    id: 'javascript',
+    title: 'JavaScript',
+    icon: '🟨',
+    description: 'JavaScript is the language of the web. Master variables, functions, arrays, objects, callbacks, and DOM manipulation.',
+    color: '#F7DF1E',
+    modules: JS_MODULES
   },
   {
     id: 'sql',

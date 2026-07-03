@@ -86,6 +86,68 @@ const styles = {
     display: 'flex',
     justifyContent: 'flex-end',
     marginBottom: '20px'
+  },
+  conceptGrid: {
+    display: 'grid',
+    gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))',
+    gap: '14px'
+  },
+  conceptCard: {
+    padding: '20px',
+    cursor: 'pointer',
+    transition: 'all 0.25s cubic-bezier(0.4, 0, 0.2, 1)',
+    position: 'relative',
+    overflow: 'hidden',
+    borderTop: '3px solid var(--primary-blue)',
+    display: 'flex',
+    flexDirection: 'column',
+    minHeight: '160px'
+  },
+  progressBar: {
+    height: '4px',
+    background: 'rgba(255, 255, 255, 0.08)',
+    borderRadius: '2px',
+    marginTop: '12px',
+    overflow: 'hidden'
+  },
+  progressFill: {
+    height: '100%',
+    background: 'linear-gradient(90deg, var(--secondary-cyan), var(--primary-blue))',
+    borderRadius: '2px',
+    transition: 'width 0.4s ease'
+  },
+  lockOverlay: {
+    position: 'absolute',
+    top: 0, left: 0, right: 0, bottom: 0,
+    background: 'rgba(0, 0, 0, 0.5)',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: '12px',
+    backdropFilter: 'blur(2px)',
+    zIndex: 2
+  },
+  breadcrumb: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '8px',
+    fontSize: '12px',
+    color: 'var(--text-muted)',
+    marginBottom: '16px',
+    flexWrap: 'wrap'
+  },
+  breadcrumbItem: {
+    color: 'var(--text-muted)',
+    cursor: 'pointer',
+    transition: 'color 0.2s'
+  },
+  breadcrumbSep: {
+    color: 'rgba(255, 255, 255, 0.15)'
+  },
+  moduleCount: {
+    fontSize: '11px',
+    color: 'var(--text-muted)',
+    marginTop: '4px'
   }
 };
 

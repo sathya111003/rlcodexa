@@ -4,6 +4,11 @@ import { runCode as apiRunCode } from '../../../services/studentService';
 
 // Dynamic test cases generator for questions
 const generateCases = (q) => {
+  // Prefer inline testCases from arena data
+  if (q.testCases && q.testCases.length > 0) {
+    return q.testCases.map(tc => ({ ...tc }));
+  }
+
   const exampleInput = q.inputExample;
   const exampleOutput = q.outputExample;
   
@@ -137,6 +142,8 @@ const parseInputValues = (inputStr) => {
 export const useCodingWorkspace = ({
   selectedSubSubModule,
   selectedSubModule,
+  selectedConcept,
+  selectedTopic,
   language,
   onExitWorkspace
 }) => {
@@ -150,6 +157,7 @@ export const useCodingWorkspace = ({
   const [logs, setLogs] = useState("Console ready. Write code and click 'Run'.");
   const [consoleTab, setConsoleTab] = useState('logs');
   const [executionPhase, setExecutionPhase] = useState('idle'); // 'idle' | 'running_code' | 'running_tests'
+  const isArena = !!(selectedConcept && selectedTopic);
 
   const activeQuestions = useMemo(
     () => selectedSubSubModule?.questions || selectedSubModule?.questions || [],
@@ -336,11 +344,13 @@ export const useCodingWorkspace = ({
     updateCodingScore(totalPassed, totalCases, JSON.stringify(answersCode), language);
 
     const completionId = selectedSubSubModule ? selectedSubSubModule.id : (selectedSubModule?.id || '');
+    const completionType = isArena ? 'coding_arena' : 'coding_sandbox';
     if (completionId && saveAssessmentResult) {
-      saveAssessmentResult('coding_sandbox', completionId, score);
+      saveAssessmentResult(completionType, completionId, score);
     }
 
-    setLogs(prev => prev + `\n[SUCCESS] Sandbox compilation complete.\nGrand Test marks submitted: ${score}%\nReturning to curriculum portal...`);
+    const label = isArena ? 'Module' : 'Sandbox';
+    setLogs(prev => prev + `\n[SUCCESS] ${label} compilation complete.\nGrand Test marks submitted: ${score}%\nReturning to curriculum portal...`);
 
     setTimeout(() => {
       onExitWorkspace();

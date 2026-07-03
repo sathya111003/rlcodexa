@@ -4,11 +4,13 @@ import styles from '../styles/WorkspaceStyle';
 import SecureMonitor from '../../../components/SecureMonitor';
 import TestCasesPanel from './TestCasesPanel';
 import Editor from '@monaco-editor/react';
-import { Play, Send, Clock, ArrowLeft, Terminal, ShieldAlert, Loader2, FlaskConical } from 'lucide-react';
+import { Play, Send, Clock, ArrowLeft, Terminal, ShieldAlert, Loader2, FlaskConical, ChevronRight, CheckCircle } from 'lucide-react';
 
 const CodingWorkspace = ({
   selectedSubSubModule,
   selectedSubModule,
+  selectedConcept,
+  selectedTopic,
   language,
   selectedLanguage,
   onExitWorkspace
@@ -33,6 +35,8 @@ const CodingWorkspace = ({
   } = useCodingWorkspace({
     selectedSubSubModule,
     selectedSubModule,
+    selectedConcept,
+    selectedTopic,
     language,
     onExitWorkspace
   });
@@ -44,6 +48,17 @@ const CodingWorkspace = ({
   };
 
   const activeSubModule = selectedSubSubModule || selectedSubModule;
+  const isArena = !!(selectedConcept && selectedTopic);
+  const isLastQuestion = activeQuestionIdx === activeQuestions.length - 1;
+  const currentStatus = testStatus[activeQuestionIdx];
+  const isCurrentComplete = currentStatus?.hasRun && currentStatus.passed === 3;
+  const nextQuestionIdx = isCurrentComplete && !isLastQuestion ? activeQuestionIdx + 1 : null;
+
+  const handleNextQuestion = () => {
+    if (nextQuestionIdx !== null) {
+      setActiveQuestionIdx(nextQuestionIdx);
+    }
+  };
 
   return (
     <div style={{ height: 'calc(100vh - 60px)', display: 'flex', flexDirection: 'column', gap: '16px', animation: 'fadeIn 0.2s ease' }}>
@@ -53,7 +68,11 @@ const CodingWorkspace = ({
       <div className="page-header" style={{ marginBottom: 0, flexShrink: 0 }}>
         <div>
           <div className="cyber-badge" style={{ marginBottom: '4px' }}>
-            {selectedLanguage.icon} {selectedLanguage.title} / {activeSubModule.title}
+            {selectedLanguage.icon} {selectedLanguage.title}
+            {isArena && (
+              <> / {selectedConcept.icon} {selectedConcept.title} / {selectedTopic.title}</>
+            )}
+            {' / '}{activeSubModule.title}
           </div>
           <h1 className="page-title" style={{ fontSize: '20px', margin: 0 }}>
             {activeSubModule.title} <span>Workspace</span>
@@ -61,6 +80,11 @@ const CodingWorkspace = ({
         </div>
 
         <div style={{ display: 'flex', gap: '12px', alignItems: 'center' }}>
+          {nextQuestionIdx !== null && (
+            <button className="btn-neon" onClick={handleNextQuestion} style={{ padding: '6px 14px', fontSize: '12px', background: 'linear-gradient(135deg, #10b981, #059669)' }}>
+              Next <ChevronRight size={14} style={{ marginLeft: '4px' }} />
+            </button>
+          )}
           <button className="btn-cyber-outline" onClick={onExitWorkspace} style={{ padding: '6px 14px', fontSize: '12px' }}>
             <ArrowLeft size={14} style={{ marginRight: '4px' }} /> Exit
           </button>
@@ -99,6 +123,29 @@ const CodingWorkspace = ({
         </div>
       </div>
 
+      {/* Module progress bar (arena mode) */}
+      {isArena && (
+        <div style={{ display: 'flex', gap: '6px', padding: '0 4px', flexShrink: 0 }}>
+          {activeQuestions.map((q, idx) => {
+            const status = testStatus[idx];
+            const isPassed = status?.hasRun && status.passed === 3;
+            const isPartial = status?.hasRun && status.passed > 0 && status.passed < 3;
+            return (
+              <div
+                key={q.id}
+                onClick={() => setActiveQuestionIdx(idx)}
+                style={{
+                  flex: 1, height: '6px', borderRadius: '3px', cursor: 'pointer',
+                  background: isPassed ? '#10b981' : isPartial ? '#f59e0b' : idx === activeQuestionIdx ? 'var(--secondary-cyan)' : 'rgba(255,255,255,0.08)',
+                  transition: 'all 0.2s'
+                }}
+                title={`Q${idx + 1}: ${q.title}`}
+              />
+            );
+          })}
+        </div>
+      )}
+
       {/* Main split workspace */}
       <div style={styles.workspace}>
         
@@ -121,11 +168,13 @@ const CodingWorkspace = ({
                     fontWeight: isSelected ? 'bold' : 'normal'
                   }}
                 >
+                  {isPassed && <CheckCircle size={12} color="#10b981" style={{ marginRight: '4px', flexShrink: 0 }} />}
                   <span>{idx + 1}. {q.title}</span>
                   <span style={{
                     color: isPassed ? '#10b981' : '#f59e0b',
                     fontSize: '10px',
-                    fontWeight: 'bold'
+                    fontWeight: 'bold',
+                    marginLeft: 'auto'
                   }}>
                     ({status?.hasRun ? `${status.passed}/3` : '0/3'})
                   </span>
@@ -160,7 +209,7 @@ const CodingWorkspace = ({
             <div>
               <div style={styles.sectionLabel}>Constraints</div>
               <ul style={{ paddingLeft: '16px', fontSize: '12px', color: 'var(--text-muted)', margin: 0, lineHeight: '1.6' }}>
-                {activeQuestion?.constraints.map((c, i) => (
+                {activeQuestion?.constraints?.map((c, i) => (
                   <li key={i}>{c}</li>
                 ))}
               </ul>
