@@ -10,6 +10,7 @@ const EntryAssessmentAnswer = sequelize.define('EntryAssessmentAnswer', {
   entryAssessmentId: { type: DataTypes.STRING(20), allowNull: false },
   questionId:        { type: DataTypes.INTEGER,    allowNull: false }, // FK → entry_assessment_questions.id
   selectedAnswer:    { type: DataTypes.STRING(5),  defaultValue: '' }, // 'A','B','C','D', or '' if skipped
+  codingAnswer:      { type: DataTypes.TEXT,        defaultValue: '' }, // student code for coding questions
   isCorrect:         { type: DataTypes.BOOLEAN,    defaultValue: false },
   marksObtained:     { type: DataTypes.FLOAT,      defaultValue: 0 },
   attemptNumber:     { type: DataTypes.INTEGER,    defaultValue: 1 }

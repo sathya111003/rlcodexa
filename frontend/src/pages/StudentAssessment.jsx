@@ -77,6 +77,7 @@ const StudentAssessment = ({ setCurrentPage }) => {
   // In-progress state
   const [currentIdx, setCurrentIdx]     = useState(0);
   const [answers, setAnswers]           = useState({});      // { questionId: 'A'|'B'|'C'|'D' }
+  const [codingAnswers, setCodingAnswers] = useState({});    // { questionId: 'code string' }
   const [globalTimer, setGlobalTimer]   = useState(0);
   const [minTimer, setMinTimer]         = useState(10);
   const [submitted, setSubmitted]       = useState(false);
@@ -115,6 +116,10 @@ const StudentAssessment = ({ setCurrentPage }) => {
     setAnswers(prev => ({ ...prev, [questionId]: key }));
   };
 
+  const handleCodingAnswer = (questionId, code) => {
+    setCodingAnswers(prev => ({ ...prev, [questionId]: code }));
+  };
+
   const handleNext = () => {
     if (minTimer > 0) return;
     if (currentIdx < questions.length - 1) setCurrentIdx(prev => prev + 1);
@@ -130,7 +135,8 @@ const StudentAssessment = ({ setCurrentPage }) => {
 
     const answerPayload = questions.map(q => ({
       questionId:     q.id,
-      selectedAnswer: answers[q.id] || ''
+      selectedAnswer: q.questionType === 'coding' ? '' : (answers[q.id] || ''),
+      codingAnswer:   q.questionType === 'coding' ? (codingAnswers[q.id] || '') : ''
     }));
 
     const data = await submitEntryAssessment(assessment.entryAssessmentId, answerPayload);
@@ -180,7 +186,7 @@ const StudentAssessment = ({ setCurrentPage }) => {
     return `${m}:${s}`;
   };
 
-  const answeredCount = Object.keys(answers).length;
+  const answeredCount = Object.keys(answers).length + Object.keys(codingAnswers).filter(k => codingAnswers[k]?.trim()).length;
   const progressPct   = questions.length > 0 ? ((currentIdx + 1) / questions.length) * 100 : 0;
   const currentQ      = questions[currentIdx];
 
@@ -305,18 +311,32 @@ const StudentAssessment = ({ setCurrentPage }) => {
             {questionDetails.map((q) => (
               <div key={q.id} style={{
                 marginBottom: '20px', padding: '20px', borderRadius: '8px',
-                background: q.isCorrect ? 'rgba(16,185,129,0.04)' : 'rgba(239,68,68,0.04)',
-                border: `1px solid ${q.isCorrect ? 'rgba(16,185,129,0.2)' : 'rgba(239,68,68,0.15)'}`
+                background: q.questionType === 'coding' ? 'rgba(0,191,255,0.03)' : q.isCorrect ? 'rgba(16,185,129,0.04)' : 'rgba(239,68,68,0.04)',
+                border: `1px solid ${q.questionType === 'coding' ? 'rgba(0,191,255,0.15)' : q.isCorrect ? 'rgba(16,185,129,0.2)' : 'rgba(239,68,68,0.15)'}`
               }}>
                 <div style={{ display: 'flex', gap: '12px', alignItems: 'flex-start', marginBottom: '12px' }}>
-                  {q.isCorrect ? <CheckCircle2 size={18} color="#10b981" style={{ flexShrink: 0, marginTop: '2px' }} /> : <XCircle size={18} color="#ef4444" style={{ flexShrink: 0, marginTop: '2px' }} />}
+                  {q.questionType === 'coding' ? (
+                    <div style={{ width: '18px', height: '18px', borderRadius: '50%', background: 'rgba(0,191,255,0.1)', border: '1px solid rgba(0,191,255,0.3)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, marginTop: '2px' }}>
+                      <span style={{ fontSize: '10px', color: 'var(--primary-blue)' }}>?</span>
+                    </div>
+                  ) : q.isCorrect ? (
+                    <CheckCircle2 size={18} color="#10b981" style={{ flexShrink: 0, marginTop: '2px' }} />
+                  ) : (
+                    <XCircle size={18} color="#ef4444" style={{ flexShrink: 0, marginTop: '2px' }} />
+                  )}
                   <div>
-                    <span style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'var(--font-code)' }}>Q{q.questionNo}</span>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                      <span style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'var(--font-code)' }}>Q{q.questionNo}</span>
+                      {q.questionType === 'coding' && (
+                        <span style={{ padding: '1px 6px', borderRadius: '100px', fontSize: '9px', fontWeight: '700',
+                          background: 'rgba(0,191,255,0.1)', color: 'var(--primary-blue)' }}>CODING</span>
+                      )}
+                    </div>
                     <p style={{ fontSize: '15px', fontWeight: '500', marginTop: '4px', lineHeight: '1.5' }}>{q.question}</p>
                   </div>
                 </div>
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', marginBottom: '10px' }}>
-                  {['A','B','C','D'].map(key => {
+                  {q.questionType !== 'coding' ? ['A','B','C','D'].map(key => {
                     const text       = q[`option${key}`];
                     const isCorrect  = key === q.correctAnswer;
                     const isSelected = key === q.selectedAnswer;
@@ -332,8 +352,27 @@ const StudentAssessment = ({ setCurrentPage }) => {
                         {isSelected && !isCorrect && ' ✗'}
                       </div>
                     );
-                  })}
+                  }) : (
+                    <div style={{ gridColumn: '1 / -1', padding: '8px 12px', borderRadius: '6px', fontSize: '13px',
+                      background: 'rgba(0,191,255,0.05)', border: '1px solid rgba(0,191,255,0.15)', color: 'var(--primary-blue)' }}>
+                      Coding Question — Code submitted for manual review
+                    </div>
+                  )}
                 </div>
+                {q.codingAnswer && q.questionType === 'coding' && (
+                  <div style={{ marginTop: '10px', padding: '12px', borderRadius: '6px', background: 'rgba(2,8,23,0.7)', border: '1px solid rgba(0,191,255,0.15)' }}>
+                    <div style={{ fontSize: '11px', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: '8px' }}>Your Code:</div>
+                    <pre style={{
+                      margin: 0, padding: '10px', borderRadius: '4px',
+                      background: 'rgba(15,23,42,0.5)', border: '1px solid rgba(255,255,255,0.06)',
+                      color: 'rgba(226,232,240,0.9)', fontFamily: 'var(--font-code)',
+                      fontSize: '12px', lineHeight: 1.5, whiteSpace: 'pre-wrap', overflowX: 'auto'
+                    }}>{q.codingAnswer}</pre>
+                    <div style={{ marginTop: '8px', fontSize: '11px', color: 'var(--text-muted)' }}>
+                      <span style={{ color: '#f59e0b' }}>* Coding answers are reviewed manually. 50% marks awarded for valid submission.</span>
+                    </div>
+                  </div>
+                )}
                 {q.explanation && (
                   <div style={{ padding: '8px 12px', borderRadius: '6px', background: 'rgba(0,191,255,0.05)', border: '1px solid rgba(0,191,255,0.1)', fontSize: '13px', color: 'var(--text-muted)', lineHeight: '1.5' }}>
                     <span style={{ color: 'var(--primary-blue)', fontWeight: '600' }}>Explanation: </span>{q.explanation}
@@ -441,25 +480,73 @@ const StudentAssessment = ({ setCurrentPage }) => {
           )}
         </div>
 
-        {/* Options */}
+        {/* Options — MCQ for mcq/analyze types, code editor for coding */}
         {currentQ && (
           <div>
-            {['A', 'B', 'C', 'D'].map(key => {
-              const text     = currentQ[`option${key}`];
-              const selected = answers[currentQ.id] === key;
-              return (
-                <div
-                  key={key}
-                  style={styles.optionCard(selected)}
-                  onClick={() => handleSelectAnswer(currentQ.id, key)}
-                >
-                  <div style={styles.optionKey(selected)}>{key}</div>
-                  <span style={{ fontSize: '15px', color: selected ? '#fff' : 'var(--text-muted)', fontWeight: selected ? '500' : '400', lineHeight: '1.4' }}>
-                    {text}
+            {currentQ.questionType === 'coding' ? (
+              <div>
+                <div style={{ marginBottom: '12px', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <span style={{ fontSize: '12px', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+                    Write your code below
                   </span>
+                  {currentQ.language && (
+                    <span style={{ padding: '2px 8px', borderRadius: '100px', fontSize: '10px', fontWeight: '700',
+                      background: 'rgba(0,191,255,0.1)', color: 'var(--primary-blue)' }}>
+                      {currentQ.language}
+                    </span>
+                  )}
                 </div>
-              );
-            })}
+                <textarea
+                  value={codingAnswers[currentQ.id] || ''}
+                  onChange={(e) => handleCodingAnswer(currentQ.id, e.target.value)}
+                  placeholder={`// Write your ${currentQ.language || 'code'} solution here...\n// Press Enter for new lines.`}
+                  style={{
+                    width: '100%', minHeight: '200px', padding: '16px',
+                    background: 'rgba(2,8,23,0.9)', border: '1px solid rgba(0,191,255,0.2)',
+                    borderRadius: '8px', color: 'rgba(226,232,240,0.95)',
+                    fontFamily: 'var(--font-code)', fontSize: '13px', lineHeight: 1.6,
+                    resize: 'vertical', outline: 'none', boxSizing: 'border-box',
+                    tabSize: 4
+                  }}
+                  spellCheck="false"
+                  onKeyDown={(e) => {
+                    if (e.key === 'Tab') {
+                      e.preventDefault();
+                      const start = e.target.selectionStart;
+                      const end = e.target.selectionEnd;
+                      const value = e.target.value;
+                      const newValue = value.substring(0, start) + '    ' + value.substring(end);
+                      handleCodingAnswer(currentQ.id, newValue);
+                      setTimeout(() => {
+                        e.target.selectionStart = e.target.selectionEnd = start + 4;
+                      }, 0);
+                    }
+                  }}
+                />
+                {codingAnswers[currentQ.id]?.trim() && (
+                  <div style={{ marginTop: '8px', fontSize: '11px', color: 'var(--text-muted)' }}>
+                    {codingAnswers[currentQ.id].trim().split('\n').length} lines · {codingAnswers[currentQ.id].trim().length} characters
+                  </div>
+                )}
+              </div>
+            ) : (
+              ['A', 'B', 'C', 'D'].map(key => {
+                const text     = currentQ[`option${key}`];
+                const selected = answers[currentQ.id] === key;
+                return (
+                  <div
+                    key={key}
+                    style={styles.optionCard(selected)}
+                    onClick={() => handleSelectAnswer(currentQ.id, key)}
+                  >
+                    <div style={styles.optionKey(selected)}>{key}</div>
+                    <span style={{ fontSize: '15px', color: selected ? '#fff' : 'var(--text-muted)', fontWeight: selected ? '500' : '400', lineHeight: '1.4' }}>
+                      {text}
+                    </span>
+                  </div>
+                );
+              })
+            )}
           </div>
         )}
 
@@ -500,15 +587,18 @@ const StudentAssessment = ({ setCurrentPage }) => {
       <div className="glass-panel" style={{ marginTop: '16px', padding: '16px 20px' }}>
         <div style={{ fontSize: '11px', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: '10px' }}>Question Navigator</div>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
-          {questions.map((q, i) => (
-            <button
-              key={q.id}
-              style={styles.navDot(!!answers[q.id], i === currentIdx)}
-              onClick={() => setCurrentIdx(i)}
-            >
-              {i + 1}
-            </button>
-          ))}
+          {questions.map((q, i) => {
+            const isAnswered = q.questionType === 'coding' ? !!codingAnswers[q.id]?.trim() : !!answers[q.id];
+            return (
+              <button
+                key={q.id}
+                style={styles.navDot(isAnswered, i === currentIdx)}
+                onClick={() => setCurrentIdx(i)}
+              >
+                {i + 1}
+              </button>
+            );
+          })}
         </div>
         <div style={{ display: 'flex', gap: '16px', marginTop: '12px', fontSize: '11px', color: 'var(--text-muted)' }}>
           <span><span style={{ color: 'var(--primary-blue)' }}>■</span> Current</span>
