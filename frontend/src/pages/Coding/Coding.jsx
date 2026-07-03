@@ -7,7 +7,15 @@ import ConceptSelector from './components/ConceptSelector';
 import ArenaTopicList from './components/ArenaTopicList';
 import ArenaModuleList from './components/ArenaModuleList';
 import { CODING_LANGUAGES } from '../../data/codingModules';
-import { PYTHON_CONCEPTS } from '../../data/codingArena';
+import { PYTHON_CONCEPTS, JAVA_CONCEPTS, SQL_CONCEPTS, JS_CONCEPTS, DSA_CONCEPTS } from '../../data/codingArena';
+
+const CONCEPT_MAP = {
+  python: PYTHON_CONCEPTS,
+  java: JAVA_CONCEPTS,
+  sql: SQL_CONCEPTS,
+  javascript: JS_CONCEPTS,
+  dsa: DSA_CONCEPTS
+};
 
 const Coding = ({ setCurrentPage }) => {
   const {
@@ -30,7 +38,7 @@ const Coding = ({ setCurrentPage }) => {
     isModuleUnlocked
   } = useCoding({ setCurrentPage });
 
-  const isPython = selectedLanguage?.id === 'python';
+  const arenaConcepts = selectedLanguage && CONCEPT_MAP[selectedLanguage.id];
 
   // 1. WORKSPACE VIEW — Active question playground
   const activeSub = selectedSubSubModule || selectedSubModule;
@@ -52,7 +60,7 @@ const Coding = ({ setCurrentPage }) => {
   }
 
   // 2. ARENA: MODULE SELECTION (topic selected, showing modules within topic)
-  if (isPython && selectedTopic && !selectedModule) {
+  if (arenaConcepts && selectedTopic && !selectedModule) {
     return (
       <ArenaModuleList
         selectedConcept={selectedConcept}
@@ -70,7 +78,7 @@ const Coding = ({ setCurrentPage }) => {
   }
 
   // 3. ARENA: TOPIC SELECTION (concept selected, showing topics within concept)
-  if (isPython && selectedConcept && !selectedTopic) {
+  if (arenaConcepts && selectedConcept && !selectedTopic) {
     return (
       <ArenaTopicList
         selectedConcept={selectedConcept}
@@ -81,11 +89,11 @@ const Coding = ({ setCurrentPage }) => {
     );
   }
 
-  // 4. ARENA: CONCEPT SELECTION (python selected, showing concepts)
-  if (isPython && !selectedConcept) {
+  // 4. ARENA: CONCEPT SELECTION (language with arena data selected)
+  if (arenaConcepts && !selectedConcept) {
     return (
       <ConceptSelector
-        concepts={PYTHON_CONCEPTS}
+        concepts={arenaConcepts}
         onSelectConcept={handleSelectConcept}
         onBack={handleBack}
         completedModules={completedModules}
@@ -93,7 +101,7 @@ const Coding = ({ setCurrentPage }) => {
     );
   }
 
-  // 5. CLASSIC FLOW: Language selection or module browsing for non-Python
+  // 5. CLASSIC FLOW: Language selection
   if (!selectedLanguage) {
     return (
       <LanguageSelector
@@ -103,7 +111,7 @@ const Coding = ({ setCurrentPage }) => {
     );
   }
 
-  // 6. CLASSIC: Module browsing
+  // 6. CLASSIC: Module browsing (languages without arena data fall through here)
   return (
     <ModuleSelector
       selectedLanguage={selectedLanguage}
