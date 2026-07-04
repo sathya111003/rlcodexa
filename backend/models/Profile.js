@@ -21,6 +21,8 @@ const StudentProfile = sequelize.define('StudentProfile', {
   collegeId:            { type: DataTypes.STRING(20),  defaultValue: '' },
   batchId:              { type: DataTypes.STRING(50),  defaultValue: '' },
   sectionId:            { type: DataTypes.STRING(50),  defaultValue: '' },
+  hodId:                { type: DataTypes.STRING(20),  defaultValue: '' },
+  trainerId:            { type: DataTypes.STRING(20),  defaultValue: '' },
   profileImage:         { type: DataTypes.TEXT,        defaultValue: '' },
   level:                { type: DataTypes.STRING(30),  defaultValue: 'Beginner' },
   points:               { type: DataTypes.INTEGER,     defaultValue: 0 },

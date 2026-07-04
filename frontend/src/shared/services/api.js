@@ -1,24 +1,14 @@
-export const API_BASE_URL = typeof window !== 'undefined' && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
-  ? 'http://localhost:5000/api'
-  : 'https://rlcodexabackendlast.onrender.com/api';
+import api, { API_BASE_URL } from './axiosClient';
+export { API_BASE_URL };
 
-async function request(path, options = {}) {
-  const response = await fetch(`${API_BASE_URL}${path}`, {
-    headers: { 'Content-Type': 'application/json' },
-    ...options
-  });
+export const get = (path, params) =>
+  api.get(path, { params }).then(r => r.data);
 
-  const text = await response.text();
-  const data = text ? JSON.parse(text) : null;
+export const post = (path, body) =>
+  api.post(path, body).then(r => r.data);
 
-  if (!response.ok) {
-    throw new Error(data?.message || response.statusText || 'API request failed');
-  }
+export const put = (path, body) =>
+  api.put(path, body).then(r => r.data);
 
-  return data;
-}
-
-export const get = (path) => request(path, { method: 'GET' });
-export const post = (path, body) => request(path, { method: 'POST', body: JSON.stringify(body) });
-export const put = (path, body) => request(path, { method: 'PUT', body: JSON.stringify(body) });
-export const remove = (path, body) => request(path, { method: 'DELETE', body: JSON.stringify(body) });
+export const remove = (path) =>
+  api.delete(path).then(r => r.data);

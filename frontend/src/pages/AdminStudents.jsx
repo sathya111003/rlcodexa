@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { Plus } from 'lucide-react';
 import { styles } from './AdminPortalStyle';
 
@@ -10,8 +10,22 @@ const AdminStudents = ({
   studentPassword, setStudentPassword, handleCreateStudent,
   getHodsForCollege, getTrainersForCollege,
 }) => {
+  const filteredDepartments = useMemo(() => {
+    if (!studentCollege || !colleges) return departments || [];
+    const college = colleges.find(c => c.collegeName === studentCollege);
+    if (!college) return departments || [];
+    return (departments || []).filter(d => d.collegeId === college.collegeId);
+  }, [studentCollege, colleges, departments]);
+
   const activeHods = getHodsForCollege(studentCollege);
   const activeTrainers = getTrainersForCollege(studentCollege);
+
+  const handleCollegeChange = (e) => {
+    setStudentCollege(e.target.value);
+    setStudentHod('');
+    setStudentTrainer('');
+    setStudentDepartment('');
+  };
 
   return (
     <div style={styles.container}>
@@ -22,9 +36,19 @@ const AdminStudents = ({
         <form onSubmit={handleCreateStudent} style={styles.formGridWide}>
           <div>
             <label className="cyber-label">College</label>
-            <select className="cyber-select" value={studentCollege} onChange={(e) => { setStudentCollege(e.target.value); setStudentHod(''); setStudentTrainer(''); }}>
+            <select className="cyber-select" value={studentCollege} onChange={handleCollegeChange}>
+              <option value="">-- Select College --</option>
               {colleges.map((c, idx) => (
                 <option key={idx} value={c.collegeName}>{c.collegeName}</option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label className="cyber-label">Department</label>
+            <select className="cyber-select" value={studentDepartment} onChange={(e) => setStudentDepartment(e.target.value)}>
+              <option value="">-- Select Department --</option>
+              {filteredDepartments.map((d, idx) => (
+                <option key={idx} value={d.departmentName || d.departmentId}>{d.departmentName || d.departmentId}</option>
               ))}
             </select>
           </div>
@@ -43,14 +67,6 @@ const AdminStudents = ({
               <option value="">Optional Trainer</option>
               {activeTrainers.map((t, idx) => (
                 <option key={idx} value={t.name}>{t.name} - {t.details?.specialization?.join(', ')}</option>
-              ))}
-            </select>
-          </div>
-          <div>
-            <label className="cyber-label">Department</label>
-            <select className="cyber-select" value={studentDepartment} onChange={(e) => setStudentDepartment(e.target.value)}>
-              {departments.map((d, idx) => (
-                <option key={idx} value={d.departmentName || d.departmentId}>{d.departmentName || d.departmentId}</option>
               ))}
             </select>
           </div>
@@ -102,7 +118,9 @@ const AdminStudents = ({
                 <td>{s.department}</td>
                 <td>{s.hod || 'Unassigned'}</td>
                 <td>{s.trainer || 'Unassigned'}</td>
-                <td style={{ color: s.registered ? '#10b981' : '#f59e0b', fontWeight: '600' }}>{s.registered ? 'Active' : (s.status === 'pending' ? 'Pending' : 'Whitelisted')}</td>
+                <td style={{ color: s.registered ? '#10b981' : '#f59e0b', fontWeight: '600' }}>
+                  {s.registered ? 'Active' : (s.status === 'pending' ? 'Pending' : 'Whitelisted')}
+                </td>
               </tr>
             ))}
           </tbody>

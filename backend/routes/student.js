@@ -15,6 +15,7 @@ const AssessmentResult  = require('../models/AssessmentResult');
 const QuestionAttempt   = require('../models/QuestionAttempt');
 const Evaluation        = require('../models/Evaluation');
 const Module            = require('../models/Module');
+const logger            = require('../utils/logger');
 
 const calculateLevel = (points) => {
   if (points < 50)  return "Novice";
@@ -64,7 +65,7 @@ router.get('/modules', async (req, res) => {
     }
     res.json(modulesData);
   } catch (error) {
-    console.error("Student modules error:", error);
+    logger.error("Student modules error:", error);
     res.status(500).json({ success: false, message: "Error fetching assigned modules." });
   }
 });
@@ -94,7 +95,7 @@ router.get('/assessments', async (req, res) => {
     }
     res.json(assessmentsWithStatus);
   } catch (error) {
-    console.error(error);
+    logger.error(error);
     res.status(500).json({ success: false, message: "Error retrieving assessments." });
   }
 });
@@ -117,7 +118,7 @@ router.post('/session/start', async (req, res) => {
 
     res.json({ success: true, session });
   } catch (error) {
-    console.error("Session start error:", error);
+    logger.error("Session start error:", error);
     res.status(500).json({ success: false, message: "Error starting session." });
   }
 });
@@ -212,7 +213,7 @@ router.post('/submissions/quiz', async (req, res) => {
 
     res.json({ success: true, submission: sub, points: profile ? profile.points : 0, level: profile ? profile.level : "Beginner" });
   } catch (error) {
-    console.error(error);
+    logger.error(error);
     res.status(500).json({ success: false, message: "Error submitting quiz answers." });
   }
 });
@@ -275,7 +276,7 @@ router.post('/submissions/coding', async (req, res) => {
     res.json({ success: true, submission: sub, points: profile ? profile.points : 0,
       level: profile ? profile.level : "Beginner", weeklyCertIssued: isCertIssued });
   } catch (error) {
-    console.error(error);
+    logger.error(error);
     res.status(500).json({ success: false, message: "Error submitting code compilation." });
   }
 });
@@ -344,7 +345,7 @@ router.post('/completed-modules', async (req, res) => {
 
     res.json({ success: true, completedModules: profile.completedModules });
   } catch (error) {
-    console.error("Error saving completed module:", error);
+    logger.error("Error saving completed module:", error);
     res.status(500).json({ success: false, message: "Error saving completed module." });
   }
 });

@@ -11,6 +11,7 @@ const { QuizQuestion, CodingQuestion } = require('../models/Question');
 const { QuizSubmission, CodingSubmission } = require('../models/Submission');
 const { StudentProfile } = require('../models/Profile');
 const User               = require('../models/User');
+const logger             = require('../utils/logger');
 
 // ── ASSESSMENT MANAGEMENT ─────────────────────────────────────
 router.get('/assessments', async (req, res) => {
@@ -98,11 +99,11 @@ router.post('/modules/assign', async (req, res) => {
       try {
         await StudentModule.create({ studentId: sid, moduleId, assignedBy: assignedBy || '', status: 'assigned' });
         assignedCount++;
-      } catch (e) { if (!e.message.includes('Validation error')) console.error(e); } // skip duplicates
+      } catch (e) { if (!e.message.includes('Validation error')) logger.error(e); } // skip duplicates
     }
     res.json({ success: true, message: `Module assigned to ${assignedCount} students.`, assignedCount });
   } catch (error) {
-    console.error("Module assign error:", error);
+    logger.error("Module assign error:", error);
     res.status(500).json({ success: false, message: "Error assigning module." });
   }
 });
@@ -132,7 +133,7 @@ router.post('/questions/quiz', async (req, res) => {
       module: module || "Module 1", moduleId: moduleId || '' });
     res.json({ success: true, question: quizQ });
   } catch (error) {
-    console.error(error);
+    logger.error(error);
     res.status(500).json({ success: false, message: "Error adding quiz question." });
   }
 });
@@ -147,7 +148,7 @@ router.post('/questions/coding', async (req, res) => {
       testCases: testCases || [], module: module || "Module 1", moduleId: moduleId || '' });
     res.json({ success: true, question: codingQ });
   } catch (error) {
-    console.error(error);
+    logger.error(error);
     res.status(500).json({ success: false, message: "Error adding coding question." });
   }
 });
@@ -204,7 +205,7 @@ router.get('/submissions', async (req, res) => {
     formattedSubs.sort((a,b) => new Date(b.submittedAt) - new Date(a.submittedAt));
     res.json(formattedSubs);
   } catch (error) {
-    console.error("Submissions fetch error:", error);
+    logger.error("Submissions fetch error:", error);
     res.status(500).json({ success: false, message: "Error compiling submissions report." });
   }
 });
@@ -232,7 +233,7 @@ router.post('/evaluate', async (req, res) => {
 
     res.json({ success: true, evaluation, percentage, grade });
   } catch (error) {
-    console.error("Evaluation error:", error);
+    logger.error("Evaluation error:", error);
     res.status(500).json({ success: false, message: "Error evaluating submission." });
   }
 });
@@ -250,7 +251,7 @@ router.get('/results', async (req, res) => {
     }
     res.json(enriched);
   } catch (error) {
-    console.error("Error fetching results:", error);
+    logger.error("Error fetching results:", error);
     res.status(500).json({ success: false, message: "Error fetching results." });
   }
 });
@@ -284,7 +285,7 @@ router.post('/questions/bulk', async (req, res) => {
     }
     return res.json({ success: true, count: createdQuestions.length, questions: createdQuestions });
   } catch (error) {
-    console.error("Bulk upload error:", error);
+    logger.error("Bulk upload error:", error);
     res.status(500).json({ success: false, message: "Error performing bulk upload." });
   }
 });

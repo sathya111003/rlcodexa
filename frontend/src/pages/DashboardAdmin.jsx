@@ -1,11 +1,25 @@
 import React, { memo } from 'react';
-import { Database, Terminal, RefreshCw } from 'lucide-react';
+import { Database, Terminal, RefreshCw, Users, GraduationCap, ShieldAlert, Building2, ClipboardList } from 'lucide-react';
 import * as S from './DashboardStyle';
 
 const DashboardAdmin = memo(({ metrics, activityLogs, resetAllData, setCurrentPage }) => {
   const handleReset = () => {
     if (confirm("Reset database parameters? All warnings, scores, streaks will be flushed.")) resetAllData();
   };
+
+  const statCards = [
+    { label: 'Total Colleges', value: metrics.totalColleges ?? 1, icon: Building2, color: 'var(--primary-blue)' },
+    { label: 'Active Students', value: metrics.registeredCount, icon: Users, color: '#10b981' },
+    { label: 'Staff Accounts', value: metrics.totalStaff ?? 4, icon: GraduationCap, color: '#f59e0b' },
+    { label: 'Security Alerts', value: metrics.totalInfractions, icon: ShieldAlert, color: metrics.totalInfractions > 0 ? '#ef4444' : '#10b981' },
+  ];
+
+  const quickActions = [
+    { label: 'Manage Colleges', page: 'admin-whitelist', icon: Building2, desc: 'Academic structure & departments' },
+    { label: 'Student Whitelist', page: 'admin-whitelist', icon: ClipboardList, desc: 'Register & approve student slots' },
+    { label: 'Staff Accounts', page: 'admin-logs', icon: Users, desc: 'Manage HODs, trainers & roles' },
+    { label: 'System Logs', page: 'admin-logs', icon: Terminal, desc: 'View realtime activity auditor' },
+  ];
 
   return (
     <div>
@@ -18,25 +32,47 @@ const DashboardAdmin = memo(({ metrics, activityLogs, resetAllData, setCurrentPa
           <RefreshCw size={14} /> Full Database Reset
         </button>
       </div>
+
       <div className="stats-grid">
-        <div className="glass-panel stat-card"><div className="stat-label">College Control Whitelist</div><div className="stat-value">50 Student Slots</div></div>
-        <div className="glass-panel stat-card"><div className="stat-label">Portal Registered</div><div className="stat-value" style={{ color: 'var(--primary-blue)' }}>{metrics.registeredCount} active</div></div>
-        <div className="glass-panel stat-card"><div className="stat-label">Security Alerts Triggered</div><div className="stat-value" style={{ color: metrics.totalInfractions > 0 ? '#ef4444' : '#10b981' }}>{metrics.totalInfractions}</div></div>
+        {statCards.map((card, i) => (
+          <div key={i} className="glass-panel stat-card">
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '8px' }}>
+              <card.icon size={16} color={card.color} />
+              <div className="stat-label">{card.label}</div>
+            </div>
+            <div className="stat-value" style={{ color: card.color }}>{card.value}</div>
+          </div>
+        ))}
       </div>
+
       <div style={S.adminStatsGrid}>
         <div className="glass-panel" style={S.adminPanel}>
-          <h3 style={{ fontSize: '16px', fontWeight: 'bold', marginBottom: '15px' }}>System Control Actions</h3>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-            <button className="btn-cyber-outline" style={S.viewAllBtn} onClick={() => setCurrentPage('admin-whitelist')}><Database size={16} /> Manage Student Whitelist registry (50 slots)</button>
-            <button className="btn-cyber-outline" style={S.viewAllBtn} onClick={() => setCurrentPage('admin-logs')}><Terminal size={16} /> Open Realtime syslog auditor</button>
+          <h3 style={{ fontSize: '16px', fontWeight: 'bold', marginBottom: '15px' }}>Quick Actions</h3>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+            {quickActions.map((action, i) => (
+              <button
+                key={i}
+                className="btn-cyber-outline"
+                style={{ ...S.viewAllBtn, textAlign: 'left', flexDirection: 'column', alignItems: 'flex-start', gap: '4px', padding: '14px' }}
+                onClick={() => setCurrentPage(action.page)}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <action.icon size={16} color="var(--primary-blue)" />
+                  <span style={{ fontWeight: '600', fontSize: '13px' }}>{action.label}</span>
+                </div>
+                <span style={{ fontSize: '11px', color: 'var(--text-muted)', marginLeft: '24px' }}>{action.desc}</span>
+              </button>
+            ))}
           </div>
         </div>
+
         <div className="glass-panel" style={S.adminPanel}>
           <h3 style={{ fontSize: '16px', fontWeight: 'bold', marginBottom: '10px' }}>Recent Activity Logs</h3>
           <div style={S.logContainer}>
-            {activityLogs.slice(0, 4).map((log, i) => (
+            {activityLogs.slice(0, 6).map((log, i) => (
               <div key={i} style={S.logItem}>
-                <span style={{ color: 'var(--primary-blue)' }}>[{log.time}]</span> <span style={{ color: 'var(--secondary-cyan)' }}>{log.action}</span> - {log.details}
+                <span style={{ color: 'var(--primary-blue)' }}>[{log.time}]</span>{' '}
+                <span style={{ color: 'var(--secondary-cyan)' }}>{log.action}</span> - {log.details}
               </div>
             ))}
           </div>

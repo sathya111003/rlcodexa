@@ -2,6 +2,7 @@ import { useContext, useState, useEffect } from 'react';
 import { AuthContext, DataContext } from '../context';
 import * as adminService from '../shared/services/adminService';
 import * as staffService from '../shared/services/staffService';
+import { useNotification } from '../context/NotificationContext';
 
 const useAdminPortal = () => {
   const { isOnline } = useContext(AuthContext);
@@ -63,6 +64,7 @@ const useAdminPortal = () => {
   const [tcInput, setTcInput] = useState('');
   const [tcOutput, setTcOutput] = useState('');
   const [codeModule, setCodeModule] = useState('Module 1');
+  const { showToast } = useNotification();
 
   const mockColleges = [
     { collegeId: "CLG001", collegeName: "ABC Engineering College", location: "Coimbatore", status: "active", createdAt: new Date().toISOString() }
@@ -141,52 +143,52 @@ const useAdminPortal = () => {
 
   const handleCreateCollege = async (e) => {
     e.preventDefault();
-    if (!newClgId || !newClgName || !newClgLoc) return alert("Fill in all college fields.");
+    if (!newClgId || !newClgName || !newClgLoc) return showToast("Fill in all college fields.", 'error');
     if (isOnline) {
       try {
         const data = await adminService.createCollege({ collegeId: newClgId, collegeName: newClgName, location: newClgLoc });
         if (data.success) {
-          alert("College created successfully!");
+          showToast("College created successfully!", 'success');
           fetchColleges();
           setNewClgId(''); setNewClgName(''); setNewClgLoc('');
         } else {
-          alert(data.message);
+          showToast(data.message, 'info');
         }
-      } catch (error) { alert("Error connecting to server."); }
+      } catch (error) { showToast("Error connecting to server.", 'error'); }
     } else {
       setColleges([...colleges, { collegeId: newClgId, collegeName: newClgName, location: newClgLoc, status: 'active', createdAt: new Date() }]);
-      alert("College added to offline sandbox state.");
+      showToast("College added to offline sandbox state.", 'info');
       setNewClgId(''); setNewClgName(''); setNewClgLoc('');
     }
   };
 
   const handleCreateDepartment = async (e) => {
     e.preventDefault();
-    if (!newDeptId || !newDeptName) return alert("Fill in all department fields.");
+    if (!newDeptId || !newDeptName) return showToast("Fill in all department fields.", 'error');
     if (isOnline) {
-      alert("Online creation of departments not fully implemented in backend yet. Switching to offline sandbox state.");
+      showToast("Online creation of departments not fully implemented in backend yet. Switching to offline sandbox state.", 'info');
     }
     const currentDepts = Array.isArray(departments) ? departments : [];
     setDepartments([...currentDepts, { departmentId: newDeptId, departmentName: newDeptName, collegeId: newDeptCollege || (colleges[0]?.collegeId || 'CLG001'), status: 'active' }]);
-    alert("Department added to offline sandbox state.");
+    showToast("Department added to offline sandbox state.", 'info');
     setNewDeptId(''); setNewDeptName('');
   };
 
   const handleCreateModule = async (e) => {
     e.preventDefault();
-    if (!newModId || !newModName) return alert("Fill in all module fields.");
+    if (!newModId || !newModName) return showToast("Fill in all module fields.", 'error');
     if (isOnline) {
-      alert("Online creation of modules not fully implemented in backend yet. Switching to offline sandbox state.");
+      showToast("Online creation of modules not fully implemented in backend yet. Switching to offline sandbox state.", 'info');
     }
     const currentMods = Array.isArray(modules) ? modules : [];
     setModules([...currentMods, { moduleId: newModId, moduleName: newModName, totalTopics: newModTopics, departmentId: newModDept || (departments[0]?.departmentId || 'DPT001') }]);
-    alert("Module added to offline sandbox state.");
+    showToast("Module added to offline sandbox state.", 'info');
     setNewModId(''); setNewModName('');
   };
 
   const handleCreateStaff = async (e) => {
     e.preventDefault();
-    if (!staffName || !staffEmail || !staffPass) return alert("Fill in name, email, and password.");
+    if (!staffName || !staffEmail || !staffPass) return showToast("Fill in name, email, and password.", 'error');
     if (isOnline) {
       try {
         const data = await adminService.createStaff({
@@ -196,20 +198,20 @@ const useAdminPortal = () => {
           specialization: staffSpec, experience: staffExp
         });
         if (data.success) {
-          alert(`Staff user (${staffRole}) created successfully!`);
+          showToast(`Staff user (${staffRole}) created successfully!`, 'success');
           fetchStaff();
           setStaffName(''); setStaffEmail(''); setStaffPhone('');
         } else {
-          alert(data.message);
+          showToast(data.message, 'info');
         }
-      } catch (error) { alert("Error connecting to server."); }
+      } catch (error) { showToast("Error connecting to server.", 'error'); }
     } else {
       setStaff([...staff, {
         userId: 'USR' + Math.floor(1000 + Math.random()*9000),
         name: staffName, email: staffEmail, role: staffRole, status: 'active', phone: staffPhone,
         details: { department: staffDept, specialization: [staffSpec], college: staffCollege || (colleges[0]?.collegeName || "ABC Engineering College") }
       }]);
-      alert("Staff user added to offline sandbox state.");
+      showToast("Staff user added to offline sandbox state.", 'info');
       setStaffName(''); setStaffEmail(''); setStaffPhone('');
     }
   };
@@ -217,7 +219,7 @@ const useAdminPortal = () => {
   const handleCreateStudent = async (e) => {
     e.preventDefault();
     if (!studentCollege || !studentDepartment || !studentId || !studentName || !studentEmail || !studentPassword) {
-      return alert("Please complete all student fields.");
+      return showToast("Please complete all student fields.", 'error');
     }
     try {
       const res = await registerDirectStudent(
@@ -225,34 +227,34 @@ const useAdminPortal = () => {
         studentCollege, studentDepartment, studentPassword, studentHod, studentTrainer
       );
       if (res.success) {
-        alert(`Student ${studentName} created successfully.`);
+        showToast(`Student ${studentName} created successfully.`, 'success');
         setStudentId(''); setStudentName(''); setStudentEmail(''); setStudentPassword('');
         setStudentHod(''); setStudentTrainer('');
       } else {
-        alert(res.message);
+        showToast(res.message, 'info');
       }
     } catch (error) {
-      alert("Error creating student.");
+      showToast("Error creating student.", 'error');
     }
   };
 
   const handleCreateAssessment = async (e) => {
     e.preventDefault();
-    if (!assTitle) return alert("Fill in assessment title.");
+    if (!assTitle) return showToast("Fill in assessment title.", 'error');
     if (isOnline) {
       try {
         const data = await staffService.createAssessment({ title: assTitle, type: assType, duration: assDuration, totalMarks: assMarks, createdBy: "TR001" });
         if (data.success) {
-          alert("Assessment created successfully!");
+          showToast("Assessment created successfully!", 'success');
           fetchAssessments();
           setAssTitle('');
         } else {
-          alert(data.message);
+          showToast(data.message, 'info');
         }
-      } catch (error) { alert("Error connecting to server."); }
+      } catch (error) { showToast("Error connecting to server.", 'error'); }
     } else {
       setAssessments([...assessments, { assessmentId: 'ASM' + Math.floor(100+Math.random()*900), title: assTitle, type: assType, duration: assDuration, totalMarks: assMarks, status: 'active' }]);
-      alert("Assessment header added to offline sandbox state.");
+      showToast("Assessment header added to offline sandbox state.", 'info');
       setAssTitle('');
     }
   };
@@ -260,7 +262,7 @@ const useAdminPortal = () => {
   const handleAddQuizQuestion = async (e) => {
     e.preventDefault();
     if (!selectedAssessmentId || !quizQ || !quizOptA || !quizOptB || !quizAns) {
-      return alert("Please fill in the question, first two options, correct answer, and module.");
+      return showToast("Please fill in the question, first two options, correct answer, and module.", 'error');
     }
     const options = [quizOptA, quizOptB];
     if (quizOptC) options.push(quizOptC);
@@ -271,12 +273,12 @@ const useAdminPortal = () => {
           assessmentId: selectedAssessmentId, question: quizQ, options, answer: quizAns, module: qModule
         });
         if (data.success) {
-          alert("MCQ Question added successfully!");
+          showToast("MCQ Question added successfully!", 'success');
           setQuizQ(''); setQuizOptA(''); setQuizOptB(''); setQuizOptC(''); setQuizOptD(''); setQuizAns('');
         }
-      } catch (e) { alert("Error connecting to server."); }
+      } catch (e) { showToast("Error connecting to server.", 'error'); }
     } else {
-      alert(`Offline Sandbox: Question saved under ${qModule} (mock state).`);
+      showToast(`Offline Sandbox: Question saved under ${qModule} (mock state).`, 'info');
       setQuizQ(''); setQuizOptA(''); setQuizOptB(''); setQuizOptC(''); setQuizOptD(''); setQuizAns('');
     }
   };
@@ -284,7 +286,7 @@ const useAdminPortal = () => {
   const handleAddCodingQuestion = async (e) => {
     e.preventDefault();
     if (!codeTitle || !codeDesc || !tcInput || !tcOutput) {
-      return alert("Please enter title, description, and at least one test case.");
+      return showToast("Please enter title, description, and at least one test case.", 'error');
     }
     if (isOnline) {
       try {
@@ -293,19 +295,19 @@ const useAdminPortal = () => {
           language: [codeLang], testCases: [{ input: tcInput, output: tcOutput }], module: codeModule
         });
         if (data.success) {
-          alert("Coding Sandbox Question added successfully!");
+          showToast("Coding Sandbox Question added successfully!", 'success');
           setCodeTitle(''); setCodeDesc(''); setTcInput(''); setTcOutput('');
         }
-      } catch (e) { alert("Error connecting to server."); }
+      } catch (e) { showToast("Error connecting to server.", 'error'); }
     } else {
-      alert(`Offline Sandbox: Coding question added under ${codeModule} (mock state).`);
+      showToast(`Offline Sandbox: Coding question added under ${codeModule} (mock state).`, 'info');
       setCodeTitle(''); setCodeDesc(''); setTcInput(''); setTcOutput('');
     }
   };
 
   const handleCreateWhitelistSlot = async (e) => {
     e.preventDefault();
-    if (!newId || !newName) return alert("Please enter both ID and Name.");
+    if (!newId || !newName) return showToast("Please enter both ID and Name.", 'error');
     if (isOnline) {
       try {
         const data = await adminService.createWhitelistSlot({
@@ -315,13 +317,13 @@ const useAdminPortal = () => {
           college: whitelistCollege || (colleges[0]?.collegeName || "ABC Engineering College")
         });
         if (data.success) {
-          alert(`Successfully whitelisted student slot: ${newId}`);
+          showToast(`Successfully whitelisted student slot: ${newId}`, 'success');
           refreshData();
           setNewId(''); setNewName(''); setNewEmail(''); setNewPassword('');
         } else {
-          alert(data.message);
+          showToast(data.message, 'info');
         }
-      } catch (error) { alert("Error connecting to server."); }
+      } catch (error) { showToast("Error connecting to server.", 'error'); }
     } else {
       students.push({
         id: newId.toUpperCase(), name: newName,
@@ -334,7 +336,7 @@ const useAdminPortal = () => {
         dailyStreakBonusAdded: false, infractionCount: 0, infractionLogs: [],
         loginLogs: [], weeklyCertIssued: false
       });
-      alert(`Offline whitelist slot injected successfully: ${newId}`);
+      showToast(`Offline whitelist slot injected successfully: ${newId}`, 'info');
       setNewId(''); setNewName(''); setNewEmail(''); setNewPassword('');
     }
   };

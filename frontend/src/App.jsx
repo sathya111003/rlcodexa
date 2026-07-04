@@ -6,6 +6,7 @@ import CyberGrid from './components/CyberGrid';
 import Sidebar from './components/Sidebar';
 import Register from './pages/Register';
 import Login from './pages/Login';
+import { NotificationProvider } from './context/NotificationContext';
 
 const Dashboard = lazy(() => import('./pages/Dashboard'));
 const Quiz = lazy(() => import('./pages/Quiz'));
@@ -16,6 +17,7 @@ const Leaderboard = lazy(() => import('./pages/Leaderboard'));
 const StaffPortal = lazy(() => import('./pages/StaffPortal'));
 const HodPortal = lazy(() => import('./pages/HodPortal'));
 const AdminPortal = lazy(() => import('./pages/AdminPortal'));
+const AdminAddManage = lazy(() => import('./pages/AdminAddManage'));
 const QuizHub = lazy(() => import('./pages/QuizHub'));
 const Aptitude = lazy(() => import('./pages/Aptitude'));
 const CodingMCQ = lazy(() => import('./pages/CodingMCQ'));
@@ -83,8 +85,8 @@ const MainAppContent = () => {
         return <HodPortal mode="infractions" />;
       
       // Admin Pages
-      case 'admin-whitelist':
-        return <AdminPortal mode="admin-whitelist" />;
+      case 'admin-add':
+        return <AdminAddManage />;
       case 'admin-logs':
         return <AdminPortal mode="admin-logs" />;
       
@@ -127,7 +129,9 @@ function App() {
   return (
     <AppProvider>
       <ErrorBoundary>
-        <MainAppContent />
+        <NotificationProvider>
+          <MainAppContent />
+        </NotificationProvider>
       </ErrorBoundary>
     </AppProvider>
   );

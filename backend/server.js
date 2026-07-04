@@ -2,6 +2,7 @@ const express    = require('express');
 const cors       = require('cors');
 const dotenv     = require('dotenv');
 const sequelize  = require('./config/db');
+const logger     = require('./utils/logger');
 
 dotenv.config();
 
@@ -11,6 +12,7 @@ const PORT = process.env.PORT || 5000;
 // ── Middleware ────────────────────────────────────────────────
 app.use(cors());
 app.use(express.json());
+app.use(logger.request);
 
 // ── Routes ────────────────────────────────────────────────────
 const authRoutes    = require('./routes/auth');
@@ -37,14 +39,13 @@ app.get('/api/health', async (req, res) => {
 
 // ── Start ─────────────────────────────────────────────────────
 app.listen(PORT, () => {
-  console.log(`✅ Express server running on http://localhost:${PORT}`);
-  console.log(`   Connecting to MySQL...`);
+  logger.info('SERVER_START', { port: PORT, status: 'listening' });
 });
 
 // Sync all Sequelize models (create tables if not exist)
 sequelize.authenticate()
   .then(() => {
-    console.log('✅ MySQL connected successfully.');
+    logger.info('DB_CONNECTED', { dialect: 'mysql' });
     // Import all models so they are registered before sync
     require('./models/User');
     require('./models/Profile');
@@ -70,8 +71,7 @@ sequelize.authenticate()
     require('./models/Submission');
     return sequelize.sync({ alter: true });
   })
-  .then(() => console.log('✅ All MySQL tables synced.\n'))
+  .then(() => logger.info('DB_TABLES_SYNCED', { status: 'all tables synced' }))
   .catch(err => {
-    console.error('❌ MySQL connection failed:', err.message);
-    console.log('   Server is still running. Check your .env DB credentials.\n');
+    logger.error('DB_CONNECTION_FAILED', { error: err.message });
   });

@@ -1,6 +1,7 @@
 const express = require('express');
 const router  = express.Router();
 const { Op }  = require('sequelize');
+const logger  = require('../utils/logger');
 const User            = require('../models/User');
 const { StudentProfile, TrainerProfile } = require('../models/Profile');
 const { QuizSubmission, CodingSubmission } = require('../models/Submission');
@@ -41,7 +42,7 @@ router.get('/students', async (req, res) => {
     }
     res.json(studentsList);
   } catch (error) {
-    console.error("HOD students error:", error);
+    logger.error("HOD students error:", error);
     res.status(500).json({ success: false, message: "Error fetching department students." });
   }
 });
@@ -65,7 +66,7 @@ router.get('/trainers', async (req, res) => {
     }
     res.json(trainersList);
   } catch (error) {
-    console.error("HOD trainers error:", error);
+    logger.error("HOD trainers error:", error);
     res.status(500).json({ success: false, message: "Error fetching trainers." });
   }
 });
@@ -103,7 +104,7 @@ router.get('/reports', async (req, res) => {
     const avgCoding = codingCount > 0 ? Math.round(totalCodingScore / codingCount) : 0;
     res.json({ registeredCount, avgQuiz, avgCoding, students: studentsReport });
   } catch (error) {
-    console.error("HOD reports error:", error);
+    logger.error("HOD reports error:", error);
     res.status(500).json({ success: false, message: "Error compiling department reports." });
   }
 });
@@ -131,7 +132,7 @@ router.get('/assessment-reports', async (req, res) => {
     }
     res.json(enriched);
   } catch (error) {
-    console.error("HOD assessment reports error:", error);
+    logger.error("HOD assessment reports error:", error);
     res.status(500).json({ success: false, message: "Error fetching assessment reports." });
   }
 });
@@ -165,7 +166,7 @@ router.get('/progress', async (req, res) => {
     }
     res.json(progressList);
   } catch (error) {
-    console.error("HOD progress error:", error);
+    logger.error("HOD progress error:", error);
     res.status(500).json({ success: false, message: "Error fetching progress data." });
   }
 });
@@ -194,7 +195,7 @@ router.get('/infractions', async (req, res) => {
     }
     res.json(formattedViolations);
   } catch (error) {
-    console.error("HOD infractions error:", error);
+    logger.error("HOD infractions error:", error);
     res.status(500).json({ success: false, message: "Error fetching security infractions." });
   }
 });
