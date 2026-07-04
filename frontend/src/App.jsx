@@ -73,10 +73,8 @@ const MainAppContent = () => {
         return <Certificate />;
       
       // Staff Pages
-      case 'staff-directory':
-        return <StaffPortal mode="directory" />;
-      case 'staff-keys':
-        return <StaffPortal mode="keys" />;
+      case 'staff':
+        return <StaffPortal />;
       
       // HOD Pages
       case 'hod-analytics':

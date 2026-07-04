@@ -9,7 +9,7 @@ const Evaluation         = require('../models/Evaluation');
 const AssessmentResult   = require('../models/AssessmentResult');
 const { QuizQuestion, CodingQuestion } = require('../models/Question');
 const { QuizSubmission, CodingSubmission } = require('../models/Submission');
-const { StudentProfile } = require('../models/Profile');
+const { StudentProfile, HodProfile } = require('../models/Profile');
 const User               = require('../models/User');
 const logger             = require('../utils/logger');
 
@@ -74,13 +74,59 @@ router.delete('/schedules/:scheduleId', async (req, res) => {
   } catch { res.status(500).json({ success: false, message: "Error deleting schedule." }); }
 });
 
-// ── MODULE ASSIGNMENT ─────────────────────────────────────────
+// ── MODULE CRUD ───────────────────────────────────────────────
 router.get('/modules', async (req, res) => {
   try {
     const modules = await Module.findAll({ where: { status: 'active' }, order: [['createdAt','DESC']] });
     res.json(modules);
   } catch { res.status(500).json({ success: false, message: "Error fetching modules." }); }
 });
+
+router.post('/modules', async (req, res) => {
+  const { moduleName, description, departmentId, collegeId, semesterId, createdBy } = req.body;
+  try {
+    if (!moduleName) return res.status(400).json({ success: false, message: "Module name is required." });
+    const moduleId = 'MOD' + Math.floor(100 + Math.random() * 900);
+    const mod = await Module.create({ moduleId, moduleName: moduleName.trim(),
+      description: description || '', departmentId: departmentId || '',
+      collegeId: collegeId || '', semesterId: semesterId || '',
+      createdBy: createdBy || '', status: 'active' });
+    res.json({ success: true, module: mod });
+  } catch (error) {
+    logger.error("Module create error:", error);
+    res.status(500).json({ success: false, message: "Error creating module." });
+  }
+});
+
+router.put('/modules/:moduleId', async (req, res) => {
+  const { moduleName, description, status } = req.body;
+  try {
+    const mod = await Module.findOne({ where: { moduleId: req.params.moduleId } });
+    if (!mod) return res.status(404).json({ success: false, message: "Module not found." });
+    if (moduleName) mod.moduleName = moduleName.trim();
+    if (description !== undefined) mod.description = description;
+    if (status) mod.status = status;
+    await mod.save();
+    res.json({ success: true, module: mod });
+  } catch (error) {
+    logger.error("Module update error:", error);
+    res.status(500).json({ success: false, message: "Error updating module." });
+  }
+});
+
+router.delete('/modules/:moduleId', async (req, res) => {
+  try {
+    const mod = await Module.findOne({ where: { moduleId: req.params.moduleId } });
+    if (!mod) return res.status(404).json({ success: false, message: "Module not found." });
+    await Module.update({ status: 'inactive' }, { where: { moduleId: req.params.moduleId } });
+    res.json({ success: true, message: "Module deactivated." });
+  } catch (error) {
+    logger.error("Module delete error:", error);
+    res.status(500).json({ success: false, message: "Error deactivating module." });
+  }
+});
+
+// ── MODULE ASSIGNMENT ─────────────────────────────────────────
 
 router.post('/modules/assign', async (req, res) => {
   const { moduleId, studentIds, batchId, assignedBy } = req.body;
@@ -287,6 +333,29 @@ router.post('/questions/bulk', async (req, res) => {
   } catch (error) {
     logger.error("Bulk upload error:", error);
     res.status(500).json({ success: false, message: "Error performing bulk upload." });
+  }
+});
+
+// ── HOD INFO ──────────────────────────────────────────────────
+router.get('/hod-info', async (req, res) => {
+  try {
+    const { collegeId, departmentId } = req.query;
+    const where = {};
+    if (collegeId)    where.collegeId    = collegeId;
+    if (departmentId) where.departmentId = departmentId;
+    const hodProfile = await HodProfile.findOne({ where });
+    if (!hodProfile)
+      return res.json({ success: false, message: "No HOD found for this college/department." });
+    const hodUser = await User.findOne({ where: { userId: hodProfile.userId } });
+    res.json({
+      success: true,
+      hodName: hodUser ? hodUser.name : 'Unknown',
+      hodEmail: hodUser ? hodUser.email : '',
+      hodId: hodProfile.hodId
+    });
+  } catch (error) {
+    logger.error("HOD info error:", error);
+    res.status(500).json({ success: false, message: "Error fetching HOD info." });
   }
 });
 

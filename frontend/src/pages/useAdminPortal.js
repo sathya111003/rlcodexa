@@ -6,7 +6,7 @@ import { useNotification } from '../context/NotificationContext';
 
 const useAdminPortal = () => {
   const { isOnline } = useContext(AuthContext);
-  const { students, colleges, departments, batches, modules, setDepartments, setModules, setColleges, activityLogs, resetAllData, refreshData, approveStudent, deleteStudent, deleteStaff, deleteCollege, registerDirectStudent } = useContext(DataContext);
+  const { students, colleges, departments, batches, modules, setDepartments, setModules, setColleges, activityLogs, resetAllData, refreshData, approveStudent, deleteStudent, deleteStaff, deleteCollege } = useContext(DataContext);
 
   const [activeTab, setActiveTab] = useState('whitelist');
   const [filterType, setFilterType] = useState('all');
@@ -221,20 +221,50 @@ const useAdminPortal = () => {
     if (!studentCollege || !studentDepartment || !studentId || !studentName || !studentEmail || !studentPassword) {
       return showToast("Please complete all student fields.", 'error');
     }
-    try {
-      const res = await registerDirectStudent(
-        studentId.trim(), studentName.trim(), studentEmail.trim(),
-        studentCollege, studentDepartment, studentPassword, studentHod, studentTrainer
-      );
-      if (res.success) {
-        showToast(`Student ${studentName} created successfully.`, 'success');
-        setStudentId(''); setStudentName(''); setStudentEmail(''); setStudentPassword('');
-        setStudentHod(''); setStudentTrainer('');
-      } else {
-        showToast(res.message, 'info');
+    if (isOnline) {
+      try {
+        const data = await adminService.createStudent({
+          studentId: studentId.trim(),
+          name: studentName.trim(),
+          email: studentEmail.trim(),
+          password: studentPassword,
+          college: studentCollege,
+          department: studentDepartment,
+        });
+        if (data.success) {
+          showToast(`Student ${studentName} created successfully.`, 'success');
+          setStudentId(''); setStudentName(''); setStudentEmail(''); setStudentPassword('');
+          setStudentHod(''); setStudentTrainer('');
+          refreshData();
+        } else {
+          showToast(data.message, 'info');
+        }
+      } catch (error) {
+        showToast("Error connecting to server.", 'error');
       }
-    } catch (error) {
-      showToast("Error creating student.", 'error');
+    } else {
+      students.push({
+        id: studentId.trim().toUpperCase(),
+        name: studentName.trim(),
+        email: studentEmail.trim().toLowerCase(),
+        password: studentPassword,
+        department: studentDepartment,
+        college: studentCollege,
+        hod: studentHod || 'Unassigned',
+        trainer: studentTrainer || 'Unassigned',
+        registered: true,
+        status: 'active',
+        completedQuiz: false, quizScore: 0,
+        completedCoding: false, codingScore: 0,
+        testCasesPassed: 0,
+        points: 20, level: "Novice",
+        dailyStreakBonusAdded: false,
+        infractionCount: 0, infractionLogs: [],
+        loginLogs: [], weeklyCertIssued: false
+      });
+      showToast(`Student ${studentName} created successfully.`, 'success');
+      setStudentId(''); setStudentName(''); setStudentEmail(''); setStudentPassword('');
+      setStudentHod(''); setStudentTrainer('');
     }
   };
 

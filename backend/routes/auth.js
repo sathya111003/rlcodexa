@@ -3,7 +3,7 @@ const router  = express.Router();
 const { Op }  = require('sequelize');
 const logger  = require('../utils/logger');
 const User          = require('../models/User');
-const { StudentProfile } = require('../models/Profile');
+const { StudentProfile, TrainerProfile, HodProfile } = require('../models/Profile');
 const { LoginHistory, ActivityLog } = require('../models/Log');
 
 const calculateLevel = (points) => {
@@ -121,6 +121,23 @@ router.post('/login', async (req, res) => {
         department: profile.department, year: profile.year, semester: profile.semester, college: profile.college,
         points: profile.points, level: profile.level, completedAssessments: profile.completedAssessments,
         completedModules: profile.completedModules };
+    } else if (role === 'trainer') {
+      const profile = await TrainerProfile.findOne({ where: { userId: user.userId } });
+      if (profile) {
+        payload = { ...payload, trainerId: profile.trainerId,
+          college: profile.college, collegeId: profile.collegeId,
+          department: profile.department, departmentId: profile.departmentId,
+          specialization: profile.specialization, experience: profile.experience };
+      }
+      await ActivityLog.create({ userId: user.userId, role: user.role, action: 'LOGIN', details: `Role terminal authorized: ${user.role.toUpperCase()}` });
+    } else if (role === 'hod') {
+      const profile = await HodProfile.findOne({ where: { userId: user.userId } });
+      if (profile) {
+        payload = { ...payload, hodId: profile.hodId,
+          college: profile.college, collegeId: profile.collegeId,
+          department: profile.department, departmentId: profile.departmentId };
+      }
+      await ActivityLog.create({ userId: user.userId, role: user.role, action: 'LOGIN', details: `Role terminal authorized: ${user.role.toUpperCase()}` });
     } else {
       await ActivityLog.create({ userId: user.userId, role: user.role, action: 'LOGIN', details: `Role terminal authorized: ${user.role.toUpperCase()}` });
     }

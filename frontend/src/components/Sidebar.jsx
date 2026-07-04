@@ -2,7 +2,7 @@ import React, { useContext } from 'react';
 import { AuthContext, DataContext } from '../context';
 import {
   LayoutDashboard, HelpCircle, Code2, Award, ShieldCheck, LogOut,
-  User, Terminal, BookOpen, Users, Compass, FileCheck, ClipboardList, Trophy,
+  User, Terminal, Compass, FileCheck, ClipboardList, Trophy,
   PlusCircle,
 } from 'lucide-react';
 
@@ -42,9 +42,7 @@ const Sidebar = ({ currentPage, setCurrentPage }) => {
     { id: 'certificate', label: 'Certificate', icon: FileCheck, disabled: !certActive, badge: certActive ? 'Ready' : 'Locked' },
   ];
   const staffItems = [
-    { id: 'dashboard', label: 'Staff Dashboard', icon: LayoutDashboard },
-    { id: 'staff-directory', label: 'Student Directory', icon: Users },
-    { id: 'staff-keys', label: 'Teaching Answer Key', icon: BookOpen },
+    { id: 'staff', label: 'Staff Portal', icon: ClipboardList },
   ];
   const hodItems = [
     { id: 'dashboard', label: 'HOD Overview', icon: LayoutDashboard },
