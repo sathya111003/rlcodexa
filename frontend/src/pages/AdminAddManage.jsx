@@ -1,10 +1,16 @@
 import React from 'react';
 import {
   Building2, Plus, ChevronDown, ChevronRight, Edit3, Trash2, X,
-  Users, GraduationCap, ClipboardList, Cpu,
+  Users, GraduationCap, ClipboardList, Cpu, Loader2, Eye, EyeOff,
 } from 'lucide-react';
 import useAdminAddManage from './useAdminAddManage';
 import S from './AdminAddManageStyle';
+
+const keyframesStyle = `
+  @keyframes addSpin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+  @keyframes addShimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
+  @keyframes addPulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
+`;
 
 const SECTION_ICONS = {
   colleges: Building2, departments: Building2, staff: Users,
@@ -31,6 +37,11 @@ const CancelBtn = ({ onClick }) => (
 const AdminAddManage = () => {
   const h = useAdminAddManage();
   const allExpanded = Object.values(h.expanded).every(Boolean);
+  const isCollegeWorking = h.submittingSection === 'colleges';
+  const isDeptWorking = h.submittingSection === 'departments';
+  const isStaffWorking = h.submittingSection === 'staff';
+  const isStudentWorking = h.submittingSection === 'students';
+  const isAssWorking = h.submittingSection === 'assessments';
 
   // ── College Section ──────────────────────────────────────────
   const renderColleges = () => (
@@ -59,8 +70,8 @@ const AdminAddManage = () => {
                 onChange={e => h.setClgForm(f => ({ ...f, location: e.target.value }))} />
             </div>
             <div style={S.formActions}>
-              <button type="submit" className="btn-neon" style={{ padding: '10px 20px' }}>
-                {h.editingCollege ? 'Update College' : 'Create College'}
+              <button type="submit" className={isCollegeWorking ? '' : 'btn-neon'} style={isCollegeWorking ? S.btnLoading : { padding: '10px 20px' }} disabled={isCollegeWorking}>
+                {isCollegeWorking ? <><div style={S.submitSpinner} /> Please wait...</> : (h.editingCollege ? 'Update College' : 'Create College')}
               </button>
               {h.editingCollege && <CancelBtn onClick={h.cancelEditCollege} />}
             </div>
@@ -128,8 +139,8 @@ const AdminAddManage = () => {
               </select>
             </div>
             <div style={S.formActions}>
-              <button type="submit" className="btn-neon" style={{ padding: '10px 20px' }}>
-                {h.editingDept ? 'Update Department' : 'Create Department'}
+              <button type="submit" className={isDeptWorking ? '' : 'btn-neon'} style={isDeptWorking ? S.btnLoading : { padding: '10px 20px' }} disabled={isDeptWorking}>
+                {isDeptWorking ? <><div style={S.submitSpinner} /> Please wait...</> : (h.editingDept ? 'Update Department' : 'Create Department')}
               </button>
               {h.editingDept && <CancelBtn onClick={h.cancelEditDept} />}
             </div>
@@ -207,9 +218,14 @@ const AdminAddManage = () => {
             </div>
             <div>
               <label className="cyber-label">Password</label>
-              <input className="cyber-input" type="password" placeholder="staff123"
-                value={h.staffForm.password}
-                onChange={e => h.setStaffForm(f => ({ ...f, password: e.target.value }))} />
+              <div style={S.pwdWrap}>
+                <input className="cyber-input" type={h.showStaffPwd ? 'text' : 'password'} placeholder="staff123"
+                  value={h.staffForm.password}
+                  onChange={e => h.setStaffForm(f => ({ ...f, password: e.target.value }))} />
+                <button type="button" style={S.pwdToggle} onClick={h.toggleStaffPwd}>
+                  {h.showStaffPwd ? <EyeOff size={16} /> : <Eye size={16} />}
+                </button>
+              </div>
             </div>
             <div>
               <label className="cyber-label">Phone</label>
@@ -246,8 +262,8 @@ const AdminAddManage = () => {
               </>
             )}
             <div style={S.formActions}>
-              <button type="submit" className="btn-neon" style={{ padding: '10px 20px' }}>
-                {h.editingStaff ? 'Update Staff' : 'Create Staff'}
+              <button type="submit" className={isStaffWorking ? '' : 'btn-neon'} style={isStaffWorking ? S.btnLoading : { padding: '10px 20px' }} disabled={isStaffWorking}>
+                {isStaffWorking ? <><div style={S.submitSpinner} /> Please wait...</> : (h.editingStaff ? 'Update Staff' : 'Create Staff')}
               </button>
               {h.editingStaff && <CancelBtn onClick={h.cancelEditStaff} />}
             </div>
@@ -364,13 +380,18 @@ const AdminAddManage = () => {
             </div>
             <div>
               <label className="cyber-label">Password</label>
-              <input className="cyber-input" type="password" placeholder="student123"
-                value={h.studentForm.password}
-                onChange={e => h.setStudentForm(f => ({ ...f, password: e.target.value }))} />
+              <div style={S.pwdWrap}>
+                <input className="cyber-input" type={h.showStudentPwd ? 'text' : 'password'} placeholder="student123"
+                  value={h.studentForm.password}
+                  onChange={e => h.setStudentForm(f => ({ ...f, password: e.target.value }))} />
+                <button type="button" style={S.pwdToggle} onClick={h.toggleStudentPwd}>
+                  {h.showStudentPwd ? <EyeOff size={16} /> : <Eye size={16} />}
+                </button>
+              </div>
             </div>
             <div style={S.formActions}>
-              <button type="submit" className="btn-neon" style={{ padding: '10px 20px' }}>
-                {h.editingStudent ? 'Update Student' : 'Create Student'}
+              <button type="submit" className={isStudentWorking ? '' : 'btn-neon'} style={isStudentWorking ? S.btnLoading : { padding: '10px 20px' }} disabled={isStudentWorking}>
+                {isStudentWorking ? <><div style={S.submitSpinner} /> Please wait...</> : (h.editingStudent ? 'Update Student' : 'Create Student')}
               </button>
               {h.editingStudent && <CancelBtn onClick={h.cancelEditStudent} />}
             </div>
@@ -465,8 +486,8 @@ const AdminAddManage = () => {
                 onChange={e => h.setAssForm(f => ({ ...f, totalMarks: Number(e.target.value) }))} />
             </div>
             <div style={S.formActions}>
-              <button type="submit" className="btn-neon" style={{ padding: '10px 20px' }}>
-                {h.editingAss ? 'Update Assessment' : 'Create Assessment'}
+              <button type="submit" className={isAssWorking ? '' : 'btn-neon'} style={isAssWorking ? S.btnLoading : { padding: '10px 20px' }} disabled={isAssWorking}>
+                {isAssWorking ? <><div style={S.submitSpinner} /> Please wait...</> : (h.editingAss ? 'Update Assessment' : 'Create Assessment')}
               </button>
               {h.editingAss && <CancelBtn onClick={h.cancelEditAss} />}
             </div>
@@ -507,8 +528,26 @@ const AdminAddManage = () => {
     </div>
   );
 
+  const renderLoader = () => (
+    <div style={S.pageLoader}>
+      <div style={S.spinner} />
+      <div style={S.loadingText}>LOADING MANAGEMENT DATA...</div>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', width: '100%', maxWidth: '600px', marginTop: '10px' }}>
+        {[1,2,3,4,5].map(i => (
+          <div key={i} style={S.skeletonRow}>
+            <div style={S.skeletonBar('30%')} />
+            <div style={S.skeletonBar('45%')} />
+            <div style={S.skeletonBar('15%')} />
+            <div style={S.skeletonBar('10%')} />
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+
   return (
     <div>
+      <style>{keyframesStyle}</style>
       <div className="page-header" style={{ marginBottom: '20px' }}>
         <div>
           <div className="cyber-badge" style={{ marginBottom: '6px' }}>
@@ -521,11 +560,15 @@ const AdminAddManage = () => {
         </button>
       </div>
 
-      {renderColleges()}
-      {renderDepartments()}
-      {renderStaff()}
-      {renderStudents()}
-      {renderAssessments()}
+      {h.loading ? renderLoader() : (
+        <>
+          {renderColleges()}
+          {renderDepartments()}
+          {renderStaff()}
+          {renderStudents()}
+          {renderAssessments()}
+        </>
+      )}
     </div>
   );
 };

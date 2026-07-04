@@ -42,8 +42,19 @@ const useAdminAddManage = () => {
   // ── Student Filter ───────────────────────────────────────────
   const [studentFilter, setStudentFilter] = useState('all');
 
+  // ── Loading States ───────────────────────────────────────────
+  const [loading, setLoading] = useState(true);
+  const [submittingSection, setSubmittingSection] = useState(null); // 'colleges' | 'departments' | 'staff' | 'students' | 'assessments' | null
+
+  // ── Password Visibility ──────────────────────────────────────
+  const [showStaffPwd, setShowStaffPwd] = useState(false);
+  const [showStudentPwd, setShowStudentPwd] = useState(false);
+  const toggleStaffPwd = () => setShowStaffPwd(p => !p);
+  const toggleStudentPwd = () => setShowStudentPwd(p => !p);
+
   // ── Online Fetch ─────────────────────────────────────────────
   const fetchData = useCallback(async () => {
+    setLoading(true);
     if (isOnline) {
       try {
         const [c, d, s, st, a] = await Promise.all([
@@ -59,6 +70,7 @@ const useAdminAddManage = () => {
         if (st) setStudents(st);
       } catch { /* fallback to offline */ }
     }
+    setLoading(false);
   }, [isOnline]);
 
   useEffect(() => {
@@ -69,6 +81,7 @@ const useAdminAddManage = () => {
       setStaff(mockStaff);
       setStudents(mockStudents);
       setAssessments(mockAssessments);
+      setLoading(false);
     }
   }, [isOnline, fetchData]);
 
@@ -108,7 +121,8 @@ const useAdminAddManage = () => {
     arr.map(item => item[idField] === id ? { ...item, ...updated } : item);
 
   // ── Toast Wrapper for Online/Offline ─────────────────────────
-  const callWithFallback = async (label, onlineFn, offlineFn) => {
+  const callWithFallback = async (section, label, onlineFn, offlineFn) => {
+    setSubmittingSection(section);
     if (isOnline) {
       try {
         const res = await onlineFn();
@@ -126,6 +140,7 @@ const useAdminAddManage = () => {
       offlineFn();
       showToast(`${label} (offline)`, 'info');
     }
+    setSubmittingSection(null);
   };
 
   // ═══════════════════════════════════════════════════════════════
@@ -136,7 +151,7 @@ const useAdminAddManage = () => {
     if (!clgForm.collegeId || !clgForm.collegeName || !clgForm.location)
       return showToast('Fill in all college fields.', 'error');
     if (editingCollege) {
-      await callWithFallback(
+      await callWithFallback('colleges',
         'College update',
         () => adminService.updateCollege(editingCollege, clgForm),
         () => {
@@ -147,7 +162,7 @@ const useAdminAddManage = () => {
         }
       );
     } else {
-      await callWithFallback(
+      await callWithFallback('colleges',
         'College creation',
         () => adminService.createCollege(clgForm),
         () => {
@@ -165,7 +180,7 @@ const useAdminAddManage = () => {
   const cancelEditCollege = () => { setClgForm(INIT_CLG); setEditingCollege(null); };
   const deleteCollege = (id) => {
     if (!confirm('Delete this college and all associated data?')) return;
-    callWithFallback(
+    callWithFallback('colleges',
       'College deletion',
       () => adminService.deleteCollege(id),
       () => setColleges(prev => prev.filter(c => c.collegeId !== id))
@@ -180,7 +195,7 @@ const useAdminAddManage = () => {
     if (!deptForm.departmentId || !deptForm.departmentName)
       return showToast('Fill in all department fields.', 'error');
     if (editingDept) {
-      await callWithFallback(
+      await callWithFallback('departments',
         'Department update',
         () => adminService.updateDepartment(editingDept, deptForm),
         () => {
@@ -191,7 +206,7 @@ const useAdminAddManage = () => {
         }
       );
     } else {
-      await callWithFallback(
+      await callWithFallback('departments',
         'Department creation',
         () => adminService.createDepartment(deptForm),
         () => {
@@ -209,7 +224,7 @@ const useAdminAddManage = () => {
   const cancelEditDept = () => { setDeptForm(INIT_DEPT); setEditingDept(null); };
   const deleteDepartment = (id) => {
     if (!confirm('Delete this department?')) return;
-    callWithFallback(
+    callWithFallback('departments',
       'Department deletion',
       () => adminService.deleteDepartment(id),
       () => setDepartmentsLocal(prev => prev.filter(d => d.departmentId !== id))
@@ -231,7 +246,7 @@ const useAdminAddManage = () => {
       specialization: staffForm.specialization, experience: staffForm.experience,
     };
     if (editingStaff) {
-      await callWithFallback(
+      await callWithFallback('staff',
         'Staff update',
         () => adminService.updateStaff(editingStaff, payload),
         () => {
@@ -244,7 +259,7 @@ const useAdminAddManage = () => {
         }
       );
     } else {
-      await callWithFallback(
+      await callWithFallback('staff',
         'Staff creation',
         () => adminService.createStaff(payload),
         () => {
@@ -273,7 +288,7 @@ const useAdminAddManage = () => {
   const cancelEditStaff = () => { setStaffForm(INIT_STAFF); setEditingStaff(null); };
   const deleteStaff = (id) => {
     if (!confirm('Delete this staff account?')) return;
-    callWithFallback(
+    callWithFallback('staff',
       'Staff deletion',
       () => adminService.deleteStaff(id),
       () => setStaff(prev => prev.filter(s => s.userId !== id))
@@ -288,7 +303,7 @@ const useAdminAddManage = () => {
     if (!studentForm.college || !studentForm.department || !studentForm.id || !studentForm.name || !studentForm.email || !studentForm.password)
       return showToast('Please complete all student fields.', 'error');
     if (editingStudent) {
-      await callWithFallback(
+      await callWithFallback('students',
         'Student update',
         () => adminService.updateStudent(editingStudent, {
           name: studentForm.name, email: studentForm.email,
@@ -314,7 +329,7 @@ const useAdminAddManage = () => {
         completedQuiz: false, quizScore: 0, completedCoding: false, codingScore: 0,
         points: 0, level: 'Beginner', infractionCount: 0,
       };
-      await callWithFallback(
+      await callWithFallback('students',
         'Student creation',
         () => adminService.createStudent(newStudent),
         () => {
@@ -336,7 +351,7 @@ const useAdminAddManage = () => {
   const cancelEditStudent = () => { setStudentForm(INIT_STUDENT); setEditingStudent(null); };
   const deleteStudent = (id) => {
     if (!confirm('Delete this student?')) return;
-    callWithFallback(
+    callWithFallback('students',
       'Student deletion',
       () => adminService.deleteStudent(id),
       () => setStudents(prev => prev.filter(s => s.id !== id))
@@ -350,7 +365,7 @@ const useAdminAddManage = () => {
     e.preventDefault();
     if (!assForm.title) return showToast('Fill in assessment title.', 'error');
     if (editingAss) {
-      await callWithFallback(
+      await callWithFallback('assessments',
         'Assessment update',
         () => adminService.updateAssessment?.(editingAss, assForm),
         () => {
@@ -362,7 +377,7 @@ const useAdminAddManage = () => {
         }
       );
     } else {
-      await callWithFallback(
+      await callWithFallback('assessments',
         'Assessment creation',
         () => adminService.createAssessment?.({
           title: assForm.title, type: assForm.type,
@@ -386,7 +401,7 @@ const useAdminAddManage = () => {
   const cancelEditAss = () => { setAssForm(INIT_ASS); setEditingAss(null); };
   const deleteAss = (id) => {
     if (!confirm('Delete this assessment?')) return;
-    callWithFallback(
+    callWithFallback('assessments',
       'Assessment deletion',
       () => adminService.deleteAssessment?.(id),
       () => setAssessments(prev => prev.filter(a => a.assessmentId !== id))
@@ -422,6 +437,10 @@ const useAdminAddManage = () => {
     handleCreateStaff, startEditStaff, cancelEditStaff, deleteStaff,
     handleCreateStudent, startEditStudent, cancelEditStudent, deleteStudent,
     handleCreateAssessment, startEditAss, cancelEditAss, deleteAss,
+    // Loading
+    loading, submittingSection,
+    // Password visibility
+    showStaffPwd, showStudentPwd, toggleStaffPwd, toggleStudentPwd,
   };
 };
 
