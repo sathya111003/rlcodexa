@@ -1,10 +1,12 @@
-import React from 'react';
+import React, { Suspense, lazy } from 'react';
 import {
   Building2, Plus, ChevronDown, ChevronRight, Edit3, Trash2, X,
-  Users, GraduationCap, ClipboardList, Cpu, Loader2, Eye, EyeOff,
+  Users, GraduationCap, ClipboardList, Cpu, Loader2, Eye, EyeOff, Upload,
 } from 'lucide-react';
 import useAdminAddManage from './useAdminAddManage';
 import S from './AdminAddManageStyle';
+
+const AdminBulkUpload = lazy(() => import('../components/BulkUpload'));
 
 const keyframesStyle = `
   @keyframes addSpin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
@@ -528,6 +530,21 @@ const AdminAddManage = () => {
     </div>
   );
 
+  // ── Bulk Upload Section ───────────────────────────────────────
+  const renderBulkUpload = () => (
+    <div style={S.sectionCard}>
+      <SectionHeader label="BULK UPLOAD" count="" icon={Upload}
+        isOpen={h.expanded.bulk} onToggle={() => h.toggleSection('bulk')} />
+      {h.expanded.bulk && (
+        <div style={S.sectionBody}>
+          <Suspense fallback={<div style={{ padding: '40px', textAlign: 'center', color: 'var(--text-muted)' }}>Loading Bulk Upload...</div>}>
+            <AdminBulkUpload />
+          </Suspense>
+        </div>
+      )}
+    </div>
+  );
+
   const renderLoader = () => (
     <div style={S.pageLoader}>
       <div style={S.spinner} />
@@ -567,6 +584,7 @@ const AdminAddManage = () => {
           {renderStaff()}
           {renderStudents()}
           {renderAssessments()}
+          {renderBulkUpload()}
         </>
       )}
     </div>

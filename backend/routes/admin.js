@@ -15,6 +15,7 @@ const { ActivityLog, SecurityViolation, LoginHistory } = require('../models/Log'
 const { QuizSubmission, CodingSubmission } = require('../models/Submission');
 const { Certificate } = require('../models/Metric');
 const StudentModule = require('../models/StudentModule');
+const { QuizQuestion, CodingQuestion } = require('../models/Question');
 
 // ── COLLEGE ───────────────────────────────────────────────────
 router.get('/colleges', async (req, res) => {
@@ -346,7 +347,7 @@ router.get('/modules', async (req, res) => {
 });
 
 router.post('/modules', async (req, res) => {
-  const { moduleId, moduleName, description, departmentId, collegeId, semesterId, totalTopics, createdBy } = req.body;
+  const { moduleId, moduleName, description, departmentId, collegeId, semesterId, totalTopics, createdBy, type } = req.body;
   try {
     if (!moduleId || !moduleName)
       return res.status(400).json({ success: false, message: "Module ID and name are required." });
@@ -355,7 +356,8 @@ router.post('/modules', async (req, res) => {
     const mod = await Module.create({
       moduleId, moduleName, description: description || '',
       departmentId: departmentId || '', collegeId: collegeId || '',
-      semesterId: semesterId || '', totalTopics: Number(totalTopics || 0), createdBy: createdBy || ''
+      semesterId: semesterId || '', totalTopics: Number(totalTopics || 0),
+      createdBy: createdBy || '', type: type || 'mcq'
     });
     logger.info('MODULE_CREATED', { moduleId, moduleName, departmentId });
     res.json({ success: true, module: mod });
@@ -873,6 +875,41 @@ router.post('/reset', async (req, res) => {
   } catch (err) {
     logger.error('DATABASE_RESET_ERROR', { error: err.message });
     res.status(500).json({ success: false, message: "Server error during reset." });
+  }
+});
+
+// ── BULK QUESTION UPLOAD ──────────────────────────────────────
+router.post('/questions/bulk', async (req, res) => {
+  const { assessmentId, questions, type } = req.body;
+  try {
+    if (!questions || !Array.isArray(questions) || questions.length === 0)
+      return res.status(400).json({ success: false, message: "No questions provided." });
+
+    const createdQuestions = [];
+    if (type === 'coding') {
+      for (const q of questions) {
+        const codingQuestionId = 'CQ' + Math.floor(100 + Math.random() * 900);
+        const codingQ = await CodingQuestion.create({ codingQuestionId, assessmentId: assessmentId || "",
+          title: q.title, description: q.description || q.desc || "",
+          difficulty: q.difficulty || "Easy",
+          language: Array.isArray(q.language) ? q.language : [q.language || "JavaScript"],
+          testCases: q.testCases || (q.inputExample ? [{ input: q.inputExample, output: q.outputExample || "" }] : []),
+          module: q.module || "Module 1", moduleId: q.moduleId || "" });
+        createdQuestions.push(codingQ);
+      }
+    } else {
+      let currentCount = await QuizQuestion.count({ where: { assessmentId } });
+      for (const q of questions) {
+        currentCount++;
+        const quizQ = await QuizQuestion.create({ assessmentId, questionNo: q.questionNo || currentCount,
+          question: q.question, options: q.options, answer: q.answer, module: q.module || "Module 1", moduleId: q.moduleId || "" });
+        createdQuestions.push(quizQ);
+      }
+    }
+    return res.json({ success: true, count: createdQuestions.length, questions: createdQuestions });
+  } catch (error) {
+    logger.error("Admin bulk upload error:", error);
+    res.status(500).json({ success: false, message: "Error performing bulk upload." });
   }
 });
 

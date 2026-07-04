@@ -10,7 +10,7 @@ import { APTITUDE_MODULES } from '../data/aptitude';
 
 const BulkUpload = ({ onComplete }) => {
   const { currentUser, isOnline } = useContext(AuthContext);
-  const { addActivityLog, modules, setModules, departments } = useContext(DataContext);
+  const { addActivityLog, modules, setModules, departments, addModule } = useContext(DataContext);
   const [uploadType, setUploadType] = useState('mcq'); // 'mcq' | 'coding'
   const [file, setFile] = useState(null);
   const [jsonInput, setJsonInput] = useState('');
@@ -36,7 +36,8 @@ const BulkUpload = ({ onComplete }) => {
   const normalizeModule = (mod) => ({
     id: mod.id || mod.moduleId || mod.moduleName || mod.title || String(mod),
     title: mod.title || mod.moduleName || mod.moduleId || mod.name || String(mod),
-    departmentId: mod.departmentId || mod.department || mod.departmentName || ''
+    departmentId: mod.departmentId || mod.department || mod.departmentName || '',
+    moduleId: mod.moduleId || mod.id || ''
   });
 
   useEffect(() => {
@@ -241,12 +242,16 @@ const BulkUpload = ({ onComplete }) => {
       return;
     }
 
-    // Attach selected module to each question for MCQ uploads
-    if (uploadType === 'mcq' && selectedModule) {
-      questions = questions.map(q => ({ ...q, module: selectedModule.id }));
-    }
-    if (uploadType === 'coding' && selectedModule) {
-      questions = questions.map(q => ({ ...q, module: selectedModule.id, language }));
+    // Attach selected module to each question
+    if (selectedModule) {
+      const modId = selectedModule.moduleId || selectedModule.id || '';
+      const modTitle = selectedModule.title || selectedModule.id || '';
+      if (uploadType === 'mcq') {
+        questions = questions.map(q => ({ ...q, module: modTitle, moduleId: modId }));
+      }
+      if (uploadType === 'coding') {
+        questions = questions.map(q => ({ ...q, module: modTitle, moduleId: modId, language }));
+      }
     }
 
     setStatus('loading');
@@ -255,7 +260,10 @@ const BulkUpload = ({ onComplete }) => {
 
     if (isOnline) {
       try {
-        const res = await fetch(`${API_BASE_URL}/trainer/questions/bulk`, {
+        const bulkEndpoint = currentUser?.role === 'admin'
+          ? `${API_BASE_URL}/admin/questions/bulk`
+          : `${API_BASE_URL}/trainer/questions/bulk`;
+        const res = await fetch(bulkEndpoint, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -497,7 +505,9 @@ const BulkUpload = ({ onComplete }) => {
 
           {modules && modules.length > 0 && (
             <>
-              <label className="cyber-label" style={{ marginTop: '12px' }}>Existing Platform Modules</label>
+              <label className="cyber-label" style={{ marginTop: '12px' }}>
+                Existing {uploadType === 'mcq' ? 'MCQ' : 'Coding'} Modules
+              </label>
               <select
                 className="cyber-input"
                 value={selectedModule ? selectedModule.id : ''}
@@ -513,7 +523,7 @@ const BulkUpload = ({ onComplete }) => {
                 }}
               >
                 <option value="">Select an existing module</option>
-                {modules.map(mod => (
+                {modules.filter(m => !m.type || m.type === uploadType).map(mod => (
                   <option key={mod.moduleId} value={mod.moduleId}>{mod.moduleName || mod.moduleId}</option>
                 ))}
               </select>
@@ -666,7 +676,7 @@ const BulkUpload = ({ onComplete }) => {
         <button
           type="button"
           className="btn-cyber-outline"
-          onClick={() => {
+          onClick={async () => {
             const moduleName = newModuleName.trim();
             const departmentId = newModuleDept || currentUser?.department || (departments?.[0]?.departmentName || '');
             if (!moduleName) {
@@ -679,29 +689,37 @@ const BulkUpload = ({ onComplete }) => {
               setMessage('Choose a coding language before adding a coding module group.');
               return;
             }
-            const newMod = {
-              id: uploadType === 'coding' ? `${language}-${Date.now().toString().slice(-5)}` : undefined,
-              moduleId: uploadType === 'mcq' ? `MOD${Date.now().toString().slice(-5)}` : undefined,
+            setStatus('loading');
+            setMessage('Creating module in database...');
+            const result = await addModule({
               moduleName,
-              title: moduleName,
-              departmentId
-            };
-            if (uploadType === 'mcq') {
-              setModules(prev => Array.isArray(prev) ? [...prev, newMod] : [newMod]);
+              description: '',
+              departmentId,
+              collegeId: currentUser?.collegeId || '',
+              type: uploadType,
+              createdBy: currentUser?.userId || currentUser?.id || ''
+            });
+            if (result && result.success) {
+              // Auto-select the newly created module from refreshed modules list
+              const refreshModules = [...(result.data?.module ? [result.data.module] : [])];
+              const freshModules = modules.length > 0 ? modules : refreshModules;
+              let newMod = null;
+              if (result.data?.module) {
+                newMod = result.data.module;
+              } else {
+                newMod = freshModules.find(m =>
+                  (m.moduleName || '').toLowerCase() === moduleName.toLowerCase()
+                ) || { moduleName, moduleId: `MOD${Date.now().toString().slice(-5)}` };
+              }
+              setSelectedModule(normalizeModule(newMod));
+              setModuleOptions(prev => [...prev, normalizeModule(newMod)]);
+              setNewModuleName('');
+              setStatus('success');
+              setMessage(`Module "${moduleName}" created in database and selected for bulk upload.`);
             } else {
-              setCodingLanguagesState(prev => prev.map(lang => {
-                if (lang.id !== language) return lang;
-                return {
-                  ...lang,
-                  modules: [...lang.modules, { id: newMod.id, title: newMod.title }]
-                };
-              }));
+              setStatus('error');
+              setMessage('Failed to create module. Try again.');
             }
-            setSelectedModule(normalizeModule(newMod));
-            setModuleOptions(prev => [...prev, normalizeModule(newMod)]);
-            setNewModuleName('');
-            setStatus('success');
-            setMessage('New module created locally and selected for bulk upload.');
           }}
           style={{ width: 'fit-content', marginTop: '8px' }}
         >

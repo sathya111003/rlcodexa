@@ -83,14 +83,14 @@ router.get('/modules', async (req, res) => {
 });
 
 router.post('/modules', async (req, res) => {
-  const { moduleName, description, departmentId, collegeId, semesterId, createdBy } = req.body;
+  const { moduleName, description, departmentId, collegeId, semesterId, createdBy, type } = req.body;
   try {
     if (!moduleName) return res.status(400).json({ success: false, message: "Module name is required." });
     const moduleId = 'MOD' + Math.floor(100 + Math.random() * 900);
     const mod = await Module.create({ moduleId, moduleName: moduleName.trim(),
       description: description || '', departmentId: departmentId || '',
       collegeId: collegeId || '', semesterId: semesterId || '',
-      createdBy: createdBy || '', status: 'active' });
+      createdBy: createdBy || '', type: type || 'mcq', status: 'active' });
     res.json({ success: true, module: mod });
   } catch (error) {
     logger.error("Module create error:", error);
