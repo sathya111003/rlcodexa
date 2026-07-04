@@ -551,7 +551,7 @@ router.put('/staff/:userId', async (req, res) => {
         await profile.update(profUpdates);
       }
     }
-    logger.info('STAFF_UPDATED', { userId, changes: { ...userUpdates, password: password ? '***' : undefined } });
+    logger.info('STAFF_UPDATED', { userId, changes: { ...userUpdates, password: password ? '***' : undefined, ...profUpdates } });
     res.json({ success: true, message: "Staff updated successfully." });
   } catch (err) {
     logger.error('STAFF_UPDATE_FAILED', { userId, body: req.body, error: err.message });
