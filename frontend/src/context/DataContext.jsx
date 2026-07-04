@@ -1,4 +1,4 @@
-import React, { createContext, useState, useEffect, useContext } from 'react';
+import React, { createContext, useState, useEffect, useContext, useRef } from 'react';
 import confetti from 'canvas-confetti';
 import { INITIAL_STUDENT_WHITELIST } from '../data/whitelistData';
 import { AuthContext } from './AuthContext';
@@ -79,6 +79,23 @@ export const DataProvider = ({ children }) => {
     }
   });
 
+  const processModuleData = (moduleData) => {
+    let result = moduleData;
+    try {
+      const localMods = JSON.parse(localStorage.getItem('codegate_v2_modules') || '[]');
+      if (Array.isArray(localMods) && localMods.length > 0) {
+        const existingKeys = new Set((result || []).map(m => m.moduleId || m.id || m.moduleName || m.title));
+        const merged = [...(result || [])];
+        localMods.forEach(lm => {
+          const key = lm.moduleId || lm.id || lm.moduleName || lm.title;
+          if (!existingKeys.has(key)) merged.push(lm);
+        });
+        result = merged;
+      }
+    } catch (e) {}
+    return result;
+  };
+
   const fetchBackendData = async () => {
     try {
       const studentsData = await fetchStudents();
@@ -92,9 +109,7 @@ export const DataProvider = ({ children }) => {
               setCompletedModules(fresh.completedModules);
               try {
                 localStorage.setItem('codegate_v2_completed_modules', JSON.stringify(fresh.completedModules));
-              } catch (e) {
-                // ignore
-              }
+              } catch (e) {}
             }
             return { ...prev, ...fresh, role: 'student' };
           }
@@ -102,40 +117,23 @@ export const DataProvider = ({ children }) => {
         return prev;
       });
 
-      const logsData = await fetchSyslogs();
+      const [logsData, collegesData, deptData, batchData, sectionData, semesterData, moduleData] = await Promise.all([
+        fetchSyslogs(),
+        fetchColleges(),
+        fetchDepartments(),
+        fetchBatches(),
+        fetchSections(),
+        fetchSemesters(),
+        fetchModules(),
+      ]);
+
       setActivityLogs(logsData);
-
-      const collegesData = await fetchColleges();
       setColleges(collegesData);
-
-      const deptData = await fetchDepartments();
       setDepartments(deptData);
-
-      const batchData = await fetchBatches();
       setBatches(batchData);
-
-      const sectionData = await fetchSections();
       setSections(sectionData);
-
-      const semesterData = await fetchSemesters();
       setSemesters(semesterData);
-
-      let moduleData = await fetchModules();
-      try {
-        const localMods = JSON.parse(localStorage.getItem('codegate_v2_modules') || '[]');
-        if (Array.isArray(localMods) && localMods.length > 0) {
-          const existingKeys = new Set((moduleData || []).map(m => m.moduleId || m.id || m.moduleName || m.title));
-          const merged = [...(moduleData || [])];
-          localMods.forEach(lm => {
-            const key = lm.moduleId || lm.id || lm.moduleName || lm.title;
-            if (!existingKeys.has(key)) merged.push(lm);
-          });
-          moduleData = merged;
-        }
-      } catch (e) {
-        // ignore
-      }
-      setModules(moduleData);
+      setModules(processModuleData(moduleData));
     } catch (error) {
       console.error("Error loading backend data:", error);
     }
@@ -204,8 +202,11 @@ export const DataProvider = ({ children }) => {
     return { success: true };
   };
 
+  const prevOnlineRef = useRef(false);
+
   useEffect(() => {
     checkStatus().then(online => {
+      prevOnlineRef.current = online;
       if (online) {
         fetchBackendData().finally(() => setGlobalLoading(false));
       } else {
@@ -215,10 +216,11 @@ export const DataProvider = ({ children }) => {
 
     const interval = setInterval(async () => {
       const online = await checkStatus();
-      if (online) {
+      if (online && !prevOnlineRef.current) {
         fetchBackendData();
       }
-    }, 15000);
+      prevOnlineRef.current = online;
+    }, 30000);
 
     return () => clearInterval(interval);
   }, []);

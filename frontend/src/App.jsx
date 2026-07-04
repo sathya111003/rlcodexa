@@ -1,4 +1,4 @@
-import React, { useState, useContext, useEffect } from 'react';
+import React, { useState, useContext, useEffect, Suspense, lazy } from 'react';
 import { AuthContext, AppProvider } from './context';
 import { GlobalLoader } from './shared/components';
 import ErrorBoundary from './components/ErrorBoundary';
@@ -6,20 +6,21 @@ import CyberGrid from './components/CyberGrid';
 import Sidebar from './components/Sidebar';
 import Register from './pages/Register';
 import Login from './pages/Login';
-import Dashboard from './pages/Dashboard';
-import Quiz from './pages/Quiz';
-import Coding from './pages/Coding';
-import Evaluation from './pages/Evaluation';
-import Certificate from './pages/Certificate';
-import Leaderboard from './pages/Leaderboard';
-import StaffPortal from './pages/StaffPortal';
-import HodPortal from './pages/HodPortal';
-import AdminPortal from './pages/AdminPortal';
-import QuizHub from './pages/QuizHub';
-import Aptitude from './pages/Aptitude';
-import CodingMCQ from './pages/CodingMCQ';
-import DatabaseSQL from './pages/DatabaseSQL';
-import ComputerFundamentals from './pages/ComputerFundamentals';
+
+const Dashboard = lazy(() => import('./pages/Dashboard'));
+const Quiz = lazy(() => import('./pages/Quiz'));
+const Coding = lazy(() => import('./pages/Coding'));
+const Evaluation = lazy(() => import('./pages/Evaluation'));
+const Certificate = lazy(() => import('./pages/Certificate'));
+const Leaderboard = lazy(() => import('./pages/Leaderboard'));
+const StaffPortal = lazy(() => import('./pages/StaffPortal'));
+const HodPortal = lazy(() => import('./pages/HodPortal'));
+const AdminPortal = lazy(() => import('./pages/AdminPortal'));
+const QuizHub = lazy(() => import('./pages/QuizHub'));
+const Aptitude = lazy(() => import('./pages/Aptitude'));
+const CodingMCQ = lazy(() => import('./pages/CodingMCQ'));
+const DatabaseSQL = lazy(() => import('./pages/DatabaseSQL'));
+const ComputerFundamentals = lazy(() => import('./pages/ComputerFundamentals'));
 
 const MainAppContent = () => {
   const { currentUser, globalLoading } = useContext(AuthContext);
@@ -92,13 +93,19 @@ const MainAppContent = () => {
     }
   };
 
+  const renderWithSuspense = (content) => (
+    <Suspense fallback={<GlobalLoader visible={true} />}>
+      {content}
+    </Suspense>
+  );
+
   // Auth pages (no sidebar)
   if (!currentUser) {
     return (
       <div style={{ minHeight: '100vh', position: 'relative' }}>
         <GlobalLoader visible={globalLoading} />
         <CyberGrid />
-        {renderContent()}
+        {renderWithSuspense(renderContent())}
       </div>
     );
   }
@@ -110,7 +117,7 @@ const MainAppContent = () => {
       <CyberGrid />
       <Sidebar currentPage={currentPage} setCurrentPage={setCurrentPage} />
       <main className="main-content">
-        {renderContent()}
+        {renderWithSuspense(renderContent())}
       </main>
     </div>
   );
