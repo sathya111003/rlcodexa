@@ -98,44 +98,54 @@ export const DataProvider = ({ children }) => {
     return result;
   };
 
-  const fetchBackendData = async (deferNonCritical = false) => {
+  const fetchBackendData = async (deferNonCritical = false, userParam = undefined) => {
+    const activeUser = userParam !== undefined ? userParam : currentUser;
     try {
-      const studentsData = await fetchStudents();
-      setStudents(studentsData);
+      let studentsData = [];
+      if (activeUser) {
+        studentsData = await fetchStudents();
+        setStudents(studentsData);
 
-      setCurrentUser(prev => {
-        if (prev && prev.role === 'student') {
-          const fresh = studentsData.find(s => s.id === (prev.id || prev.studentId));
-          if (fresh) {
-            if (fresh.completedModules) {
-              setCompletedModules(fresh.completedModules);
-              try {
-                localStorage.setItem('codegate_v2_completed_modules', JSON.stringify(fresh.completedModules));
-              } catch (e) {}
+        setCurrentUser(prev => {
+          if (prev && prev.role === 'student') {
+            const fresh = studentsData.find(s => s.id === (prev.id || prev.studentId));
+            if (fresh) {
+              if (fresh.completedModules) {
+                setCompletedModules(fresh.completedModules);
+                try {
+                  localStorage.setItem('codegate_v2_completed_modules', JSON.stringify(fresh.completedModules));
+                } catch (e) {}
+              }
+              return { ...prev, ...fresh, role: 'student' };
             }
-            return { ...prev, ...fresh, role: 'student' };
           }
-        }
-        return prev;
-      });
+          return prev;
+        });
+      }
 
       const loadRemaining = async () => {
-        const [logsData, collegesData, deptData, batchData, sectionData, semesterData, moduleData] = await Promise.all([
-          fetchSyslogs(),
+        const promises = [
+          activeUser ? fetchSyslogs() : Promise.resolve([]),
           fetchColleges(),
           fetchDepartments(),
           fetchBatches(),
           fetchSections(),
           fetchSemesters(),
-          fetchModules(),
-        ]);
-        setActivityLogs(logsData);
+          activeUser ? fetchModules() : Promise.resolve([]),
+        ];
+        const [logsData, collegesData, deptData, batchData, sectionData, semesterData, moduleData] = await Promise.all(promises);
+        
+        if (activeUser) {
+          setActivityLogs(logsData);
+        }
         setColleges(collegesData);
         setDepartments(deptData);
         setBatches(batchData);
         setSections(sectionData);
         setSemesters(semesterData);
-        setModules(processModuleData(moduleData));
+        if (activeUser) {
+          setModules(processModuleData(moduleData));
+        }
       };
 
       if (deferNonCritical) {
@@ -371,7 +381,7 @@ export const DataProvider = ({ children }) => {
               // ignore
             }
           }
-          await fetchBackendData();
+          await fetchBackendData(false, sessionUser);
           return { success: true, user: sessionUser, rewardAdded: data.rewardAdded };
         } else {
           return { success: false, message: data.message };
@@ -681,7 +691,7 @@ export const DataProvider = ({ children }) => {
         const data = await res.json();
         if (data.success) {
           setCurrentUser(null);
-          await fetchBackendData();
+          await fetchBackendData(false, null);
           alert("Database successfully reset to default whitelist states.");
         }
       } catch (error) {
