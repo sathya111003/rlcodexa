@@ -11,7 +11,9 @@ const Module       = require('../models/Module');
 const User         = require('../models/User');
 const { StudentProfile, TrainerProfile, HodProfile } = require('../models/Profile');
 const Assessment   = require('../models/Assessment');
-const { ActivityLog } = require('../models/Log');
+const { ActivityLog, SecurityViolation, LoginHistory } = require('../models/Log');
+const { QuizSubmission, CodingSubmission } = require('../models/Submission');
+const { Certificate } = require('../models/Metric');
 const StudentModule = require('../models/StudentModule');
 
 // ── COLLEGE ───────────────────────────────────────────────────
@@ -575,43 +577,75 @@ router.delete('/staff/:userId', async (req, res) => {
 // ── STUDENTS ──────────────────────────────────────────────────
 router.get('/students', async (req, res) => {
   try {
-    const { QuizSubmission, CodingSubmission } = require('../models/Submission');
-    const { SecurityViolation, LoginHistory }  = require('../models/Log');
-    const { Certificate }                      = require('../models/Metric');
-    const profiles    = await StudentProfile.findAll();
-    const studentsList = [];
-    for (let p of profiles) {
-      const user = await User.findOne({ where: { userId: p.userId } });
-      if (user) {
-        const quizSub    = await QuizSubmission.findOne({ where: { studentId: p.studentId }, order: [['submittedAt','DESC']] });
-        const codingSub  = await CodingSubmission.findOne({ where: { studentId: p.studentId }, order: [['submittedAt','DESC']] });
-        const violations = await SecurityViolation.findAll({ where: { studentId: p.studentId }, order: [['createdAt','DESC']] });
-        const logins     = await LoginHistory.findAll({ where: { userId: p.userId }, order: [['loginTime','DESC']] });
-        const cert       = await Certificate.findOne({ where: { studentId: p.studentId } });
-        studentsList.push({
-          id: p.studentId, name: user.name, email: user.email,
-          department: p.department, departmentId: p.departmentId,
-          status: user.status,
-          registered: user.status === 'active' && user.password !== 'waiting_registration',
-          password: user.password !== 'waiting_registration' ? user.password : "",
-          completedQuiz: !!quizSub, quizScore: quizSub ? quizSub.score : 0,
-          completedCoding: !!codingSub, codingScore: codingSub ? codingSub.score : 0,
-          testCasesPassed: codingSub ? codingSub.passedTestCases : 0,
-          points: p.points, level: p.level, completedAssessments: p.completedAssessments,
-          completedModules: p.completedModules,
-          registerNo: p.registerNo, year: p.year, semester: p.semester, semesterId: p.semesterId,
-          college: p.college, collegeId: p.collegeId, batchId: p.batchId, sectionId: p.sectionId,
-          hodId: p.hodId, trainerId: p.trainerId,
-          infractionCount: violations.length,
-          infractionLogs: violations.map(v => ({
-            time: new Date(v.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-            type: v.type, desc: `Violation logged automatically by proctor.`
-          })),
-          loginLogs: logins.map(l => `${new Date(l.loginTime).toLocaleString()} - Session Authenticated`),
-          weeklyCertIssued: !!cert
-        });
-      }
+    const profiles = await StudentProfile.findAll();
+    if (profiles.length === 0) {
+      return res.json([]);
     }
+
+    const userIds    = profiles.map(p => p.userId);
+    const studentIds = profiles.map(p => p.studentId);
+
+    const [users, quizSubs, codingSubs, violations, logins, certs] = await Promise.all([
+      User.findAll({ where: { userId: userIds } }),
+      QuizSubmission.findAll({ where: { studentId: studentIds }, order: [['submittedAt','DESC']] }),
+      CodingSubmission.findAll({ where: { studentId: studentIds }, order: [['submittedAt','DESC']] }),
+      SecurityViolation.findAll({ where: { studentId: studentIds }, order: [['createdAt','DESC']] }),
+      LoginHistory.findAll({ where: { userId: userIds }, order: [['loginTime','DESC']] }),
+      Certificate.findAll({ where: { studentId: studentIds } }),
+    ]);
+
+    const userMap     = new Map(users.map(u => [u.userId, u]));
+    const latestQuiz  = new Map();
+    for (const qs of quizSubs) { if (!latestQuiz.has(qs.studentId)) latestQuiz.set(qs.studentId, qs); }
+    const latestCoding = new Map();
+    for (const cs of codingSubs) { if (!latestCoding.has(cs.studentId)) latestCoding.set(cs.studentId, cs); }
+    const violationMap = new Map();
+    for (const v of violations) {
+      if (!violationMap.has(v.studentId)) violationMap.set(v.studentId, []);
+      violationMap.get(v.studentId).push(v);
+    }
+    const loginMap = new Map();
+    for (const l of logins) {
+      if (!loginMap.has(l.userId)) loginMap.set(l.userId, []);
+      loginMap.get(l.userId).push(l);
+    }
+    const certMap = new Map(certs.map(c => [c.studentId, c]));
+
+    const studentsList = [];
+    for (const p of profiles) {
+      const user = userMap.get(p.userId);
+      if (!user) continue;
+
+      const quizSub    = latestQuiz.get(p.studentId);
+      const codingSub  = latestCoding.get(p.studentId);
+      const vList      = violationMap.get(p.studentId) || [];
+      const loginList  = loginMap.get(p.userId) || [];
+      const cert       = certMap.get(p.studentId);
+
+      studentsList.push({
+        id: p.studentId, name: user.name, email: user.email,
+        department: p.department, departmentId: p.departmentId,
+        status: user.status,
+        registered: user.status === 'active' && user.password !== 'waiting_registration',
+        password: user.password !== 'waiting_registration' ? user.password : "",
+        completedQuiz: !!quizSub, quizScore: quizSub ? quizSub.score : 0,
+        completedCoding: !!codingSub, codingScore: codingSub ? codingSub.score : 0,
+        testCasesPassed: codingSub ? codingSub.passedTestCases : 0,
+        points: p.points, level: p.level, completedAssessments: p.completedAssessments,
+        completedModules: p.completedModules,
+        registerNo: p.registerNo, year: p.year, semester: p.semester, semesterId: p.semesterId,
+        college: p.college, collegeId: p.collegeId, batchId: p.batchId, sectionId: p.sectionId,
+        hodId: p.hodId, trainerId: p.trainerId,
+        infractionCount: vList.length,
+        infractionLogs: vList.map(v => ({
+          time: new Date(v.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+          type: v.type, desc: `Violation logged automatically by proctor.`
+        })),
+        loginLogs: loginList.map(l => `${new Date(l.loginTime).toLocaleString()} - Session Authenticated`),
+        weeklyCertIssued: !!cert
+      });
+    }
+
     logger.debug('STUDENTS_FETCHED', { count: studentsList.length });
     res.json(studentsList);
   } catch (err) {

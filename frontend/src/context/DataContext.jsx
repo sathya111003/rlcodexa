@@ -98,7 +98,7 @@ export const DataProvider = ({ children }) => {
     return result;
   };
 
-  const fetchBackendData = async () => {
+  const fetchBackendData = async (deferNonCritical = false) => {
     try {
       const studentsData = await fetchStudents();
       setStudents(studentsData);
@@ -119,25 +119,32 @@ export const DataProvider = ({ children }) => {
         return prev;
       });
 
-      const [logsData, collegesData, deptData, batchData, sectionData, semesterData, moduleData, analyticsData] = await Promise.all([
-        fetchSyslogs(),
-        fetchColleges(),
-        fetchDepartments(),
-        fetchBatches(),
-        fetchSections(),
-        fetchSemesters(),
-        fetchModules(),
-        fetchAnalytics(),
-      ]);
+      const loadRemaining = async () => {
+        const [logsData, collegesData, deptData, batchData, sectionData, semesterData, moduleData] = await Promise.all([
+          fetchSyslogs(),
+          fetchColleges(),
+          fetchDepartments(),
+          fetchBatches(),
+          fetchSections(),
+          fetchSemesters(),
+          fetchModules(),
+        ]);
+        setActivityLogs(logsData);
+        setColleges(collegesData);
+        setDepartments(deptData);
+        setBatches(batchData);
+        setSections(sectionData);
+        setSemesters(semesterData);
+        setModules(processModuleData(moduleData));
+      };
 
-      setActivityLogs(logsData);
-      setColleges(collegesData);
-      setDepartments(deptData);
-      setBatches(batchData);
-      setSections(sectionData);
-      setSemesters(semesterData);
-      setModules(processModuleData(moduleData));
-      setAnalytics(analyticsData);
+      if (deferNonCritical) {
+        setGlobalLoading(false);
+        loadRemaining().catch(error => console.error("Error loading deferred backend data:", error));
+      } else {
+        await loadRemaining();
+        setGlobalLoading(false);
+      }
     } catch (error) {
       console.error("Error loading backend data:", error);
     }
@@ -212,7 +219,7 @@ export const DataProvider = ({ children }) => {
     checkStatus().then(online => {
       prevOnlineRef.current = online;
       if (online) {
-        fetchBackendData().finally(() => setGlobalLoading(false));
+        fetchBackendData(true);
       } else {
         setGlobalLoading(false);
       }
@@ -221,7 +228,7 @@ export const DataProvider = ({ children }) => {
     const interval = setInterval(async () => {
       const online = await checkStatus();
       if (online && !prevOnlineRef.current) {
-        fetchBackendData();
+        fetchBackendData(true);
       }
       prevOnlineRef.current = online;
     }, 30000);
