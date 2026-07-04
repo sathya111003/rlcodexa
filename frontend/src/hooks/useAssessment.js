@@ -1,5 +1,5 @@
 import { useState, useEffect, useContext, useMemo, useCallback } from 'react';
-import { AssessmentContext } from '../context/AssessmentContext';
+import { AuthContext, DataContext } from '../context';
 import { useQuizNavigation } from './useQuizNavigation';
 
 const DISPLAY_NAMES = {
@@ -10,7 +10,8 @@ const DISPLAY_NAMES = {
 };
 
 export function useAssessment({ setCurrentPage, addActivityLog, moduleType = 'aptitude' }) {
-  const { currentUser, saveAssessmentResult, isModuleCompleted } = useContext(AssessmentContext);
+  const { currentUser } = useContext(AuthContext);
+  const { saveAssessmentResult, isModuleCompleted } = useContext(DataContext);
 
   const [selectedModule, setSelectedModule] = useState(null);
   const [selectedSubModule, setSelectedSubModule] = useState(null);

@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useContext, useRef, useCallback } from 'react';
-import { AssessmentContext } from '../context/AssessmentContext';
+import { AuthContext, DataContext } from '../context';
 import * as quizService from '../shared/services/quizService';
 import SecureMonitor from '../components/SecureMonitor';
 import { Clock, ShieldCheck, ChevronRight, ChevronLeft, Send, Sparkles, AlertTriangle } from 'lucide-react';
@@ -64,7 +64,8 @@ const FALLBACK_QUESTIONS = [
 
 const Quiz = ({ setCurrentPage }) => {
   const quizRootRef = useRef(null);
-  const { currentUser, updateQuizScore, addActivityLog, isOnline } = useContext(AssessmentContext);
+  const { currentUser, isOnline } = useContext(AuthContext);
+  const { updateQuizScore, addActivityLog } = useContext(DataContext);
   const [questions, setQuestions] = useState(FALLBACK_QUESTIONS);
   const [currentIdx, setCurrentIdx] = useState(0);
   const [selectedAnswers, setSelectedAnswers] = useState({});

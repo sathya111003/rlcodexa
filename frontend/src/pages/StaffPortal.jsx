@@ -1,11 +1,12 @@
 import React, { useContext, useState, useEffect } from 'react';
-import { AssessmentContext } from '../context/AssessmentContext';
+import { AuthContext, DataContext } from '../context';
 import * as staffService from '../shared/services/staffService';
 import BulkUpload from '../components/BulkUpload';
 import { Users, Plus, FileText, ClipboardList, Code2, CheckCircle2, Upload, BookOpen, HelpCircle, Lock, Unlock } from 'lucide-react';
 
 const StaffPortal = ({ mode }) => {
-  const { students, departments, modules, setModules, isOnline, currentUser, fetchBackendData, addModule, addSubModule } = useContext(AssessmentContext);
+  const { currentUser, isOnline } = useContext(AuthContext);
+  const { students, departments, modules, setModules, fetchBackendData, addModule, addSubModule } = useContext(DataContext);
   const [activeTab, setActiveTab] = useState(mode || 'directory');
   const [selectedDept, setSelectedDept] = useState(
     currentUser?.department || (departments[0]?.departmentName || '')

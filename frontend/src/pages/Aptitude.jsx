@@ -1,5 +1,5 @@
 import React, { useContext } from 'react';
-import { AssessmentContext } from '../context/AssessmentContext';
+import { DataContext } from '../context';
 import { Brain, ArrowLeft } from 'lucide-react';
 import { APTITUDE_MODULES } from '../data/aptitude';
 import { useAssessment } from '../hooks/useAssessment';
@@ -10,7 +10,7 @@ import QuestionView from '../components/quiz/QuestionView';
 import '../styles/Aptitude.css';
 
 const Aptitude = ({ setCurrentPage }) => {
-  const { addActivityLog } = useContext(AssessmentContext);
+  const { addActivityLog } = useContext(DataContext);
 
   const {
     selectedModule, setSelectedModule,

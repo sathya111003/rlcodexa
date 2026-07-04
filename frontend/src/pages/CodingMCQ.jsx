@@ -1,5 +1,5 @@
 import React, { useContext } from 'react';
-import { AssessmentContext } from '../context/AssessmentContext';
+import { DataContext } from '../context';
 import { Code2, ArrowLeft } from 'lucide-react';
 import { CODING_MCQ_MODULES } from '../data/codingMCQ';
 import { useAssessment } from '../hooks/useAssessment';
@@ -9,7 +9,7 @@ import GroupSelection from '../components/quiz/GroupSelection';
 import QuestionView from '../components/quiz/QuestionView';
 
 const CodingMCQ = ({ setCurrentPage }) => {
-  const { addActivityLog } = useContext(AssessmentContext);
+  const { addActivityLog } = useContext(DataContext);
 
   const {
     selectedModule, setSelectedModule,

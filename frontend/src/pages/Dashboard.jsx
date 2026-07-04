@@ -1,6 +1,6 @@
 
 import React, { useContext, useState } from 'react';
-import { AssessmentContext } from '../context/AssessmentContext';
+import { AuthContext, DataContext } from '../context';
 import { 
   HelpCircle, 
   Code2, 
@@ -22,14 +22,8 @@ import {
 } from 'lucide-react';
 
 const Dashboard = ({ setCurrentPage }) => {
-  const { 
-    currentUser, 
-    currentDay, 
-    setCurrentDay, 
-    students, 
-    activityLogs, 
-    resetAllData 
-  } = useContext(AssessmentContext);
+  const { currentUser } = useContext(AuthContext);
+  const { currentDay, setCurrentDay, students, activityLogs, resetAllData } = useContext(DataContext);
 
   if (!currentUser) return null;
 

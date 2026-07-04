@@ -1,9 +1,9 @@
 import React, { useContext } from 'react';
-import { AssessmentContext } from '../context/AssessmentContext';
+import { AuthContext } from '../context';
 import { Brain, Code2, Database, Monitor, ArrowRight, Trophy, Zap, BookOpen, Lock } from 'lucide-react';
 
 const QuizHub = ({ setCurrentPage }) => {
-  const { currentUser } = useContext(AssessmentContext);
+  const { currentUser } = useContext(AuthContext);
 
   if (!currentUser) return null;
 

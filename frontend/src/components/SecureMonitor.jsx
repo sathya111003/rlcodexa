@@ -1,9 +1,9 @@
 import React, { useEffect, useContext } from 'react';
-import { AssessmentContext } from '../context/AssessmentContext';
+import { DataContext } from '../context';
 import { ShieldAlert } from 'lucide-react';
 
 const SecureMonitor = ({ active }) => {
-  const { addInfraction, securityOverlay, clearSecurityOverlay } = useContext(AssessmentContext);
+  const { addInfraction, securityOverlay, clearSecurityOverlay } = useContext(DataContext);
 
   useEffect(() => {
     if (!active) return;

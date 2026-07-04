@@ -1,5 +1,5 @@
 import React, { useContext } from 'react';
-import { AssessmentContext } from '../context/AssessmentContext';
+import { DataContext } from '../context';
 import { Database, ArrowLeft } from 'lucide-react';
 import { DB_SQL_MODULES } from '../data/databaseSQL';
 import { useAssessment } from '../hooks/useAssessment';
@@ -9,7 +9,7 @@ import GroupSelection from '../components/quiz/GroupSelection';
 import QuestionView from '../components/quiz/QuestionView';
 
 const DatabaseSQL = ({ setCurrentPage }) => {
-  const { addActivityLog } = useContext(AssessmentContext);
+  const { addActivityLog } = useContext(DataContext);
 
   const {
     selectedModule, setSelectedModule,

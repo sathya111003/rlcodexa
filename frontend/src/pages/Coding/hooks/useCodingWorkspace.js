@@ -1,5 +1,5 @@
 import { useState, useEffect, useContext, useMemo, useCallback } from 'react';
-import { AssessmentContext } from '../../../context/AssessmentContext';
+import { AuthContext, DataContext } from '../../../context';
 import { runCode as apiRunCode } from '../../../services/studentService';
 
 // Dynamic test cases generator for questions
@@ -147,7 +147,8 @@ export const useCodingWorkspace = ({
   language,
   onExitWorkspace
 }) => {
-  const { currentUser, updateCodingScore, addActivityLog, saveAssessmentResult, isOnline } = useContext(AssessmentContext);
+  const { currentUser, isOnline } = useContext(AuthContext);
+  const { updateCodingScore, addActivityLog, saveAssessmentResult } = useContext(DataContext);
   
   const [activeQuestionIdx, setActiveQuestionIdx] = useState(0);
   const [answersCode, setAnswersCode] = useState({});

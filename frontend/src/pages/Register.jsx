@@ -1,9 +1,9 @@
 import React, { useState, useContext, useEffect } from 'react';
-import { AssessmentContext } from '../context/AssessmentContext';
+import { DataContext } from '../context';
 import { User, Mail, ShieldAlert, Cpu, Award, Lock, BookOpen } from 'lucide-react';
 
 const Register = ({ setCurrentPage }) => {
-  const { registerStudent, registerDirectStudent, departments, colleges, students } = useContext(AssessmentContext);
+  const { registerStudent, registerDirectStudent, departments, colleges, students } = useContext(DataContext);
   
   const [regType, setRegType] = useState('whitelist'); // 'whitelist' or 'direct'
   const [rollNo, setRollNo] = useState('');

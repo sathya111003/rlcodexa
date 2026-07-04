@@ -1,5 +1,5 @@
 import React, { useContext, useState, useEffect } from 'react';
-import { AssessmentContext } from '../context/AssessmentContext';
+import { AuthContext, DataContext } from '../context';
 import * as adminService from '../shared/services/adminService';
 import * as staffService from '../shared/services/staffService';
 import { 
@@ -19,7 +19,8 @@ import {
 } from 'lucide-react';
 
 const AdminPortal = () => {
-  const { students, colleges, departments, batches, modules, setDepartments, setModules, setColleges, activityLogs, resetAllData, isOnline, refreshData, approveStudent, deleteStudent, deleteStaff, deleteCollege, registerDirectStudent } = useContext(AssessmentContext);
+  const { isOnline } = useContext(AuthContext);
+  const { students, colleges, departments, batches, modules, setDepartments, setModules, setColleges, activityLogs, resetAllData, refreshData, approveStudent, deleteStudent, deleteStaff, deleteCollege, registerDirectStudent } = useContext(DataContext);
   const [activeTab, setActiveTab] = useState('whitelist');
   const [filterType, setFilterType] = useState('all');
 

@@ -1,5 +1,5 @@
 import { useState, useContext, useMemo } from 'react';
-import { AssessmentContext } from '../context/AssessmentContext';
+import { AuthContext, DataContext } from '../context';
 import { APTITUDE_MODULES } from '../data/aptitude';
 import { CODING_MCQ_MODULES } from '../data/codingMCQ';
 import { DB_SQL_MODULES } from '../data/databaseSQL';
@@ -7,7 +7,8 @@ import { CF_MODULES } from '../data/computerFundamentals';
 import { CODING_LANGUAGES } from '../data/codingModules';
 
 export function useEvaluation() {
-  const { currentUser, students, completedModules } = useContext(AssessmentContext);
+  const { currentUser } = useContext(AuthContext);
+  const { students, completedModules } = useContext(DataContext);
   const [activeTab, setActiveTab] = useState('personal'); // 'personal' or 'cohort'
   const [expandedCategory, setExpandedCategory] = useState('aptitude'); // 'aptitude', 'coding_mcq', 'database_sql', 'computer_fundamentals', 'coding_sandbox'
 

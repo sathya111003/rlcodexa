@@ -1,5 +1,5 @@
 import React, { useContext } from 'react';
-import { AssessmentContext } from '../context/AssessmentContext';
+import { AuthContext, DataContext } from '../context';
 import { 
   LayoutDashboard, 
   HelpCircle, 
@@ -18,7 +18,8 @@ import {
 } from 'lucide-react';
 
 const Sidebar = ({ currentPage, setCurrentPage }) => {
-  const { currentUser, logoutStudent, students, isOnline } = useContext(AssessmentContext);
+  const { currentUser, isOnline } = useContext(AuthContext);
+  const { logoutStudent, students } = useContext(DataContext);
 
   if (!currentUser) return null;
 

@@ -1,8 +1,9 @@
 import { useState, useEffect, useContext, useCallback } from 'react';
-import { AssessmentContext } from '../../context/AssessmentContext';
+import { AuthContext, DataContext } from '../../context';
 
 export const useCoding = ({ setCurrentPage }) => {
-  const { currentUser, addActivityLog, completedModules } = useContext(AssessmentContext);
+  const { currentUser } = useContext(AuthContext);
+  const { addActivityLog, completedModules } = useContext(DataContext);
 
   const [selectedLanguage, setSelectedLanguage] = useState(null);
   const [selectedModule, setSelectedModule] = useState(null);

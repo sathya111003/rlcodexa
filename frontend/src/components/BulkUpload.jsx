@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useContext } from 'react';
-import { AssessmentContext, API_BASE_URL } from '../context/AssessmentContext';
+import { AuthContext, DataContext } from '../context';
+import { API_BASE_URL } from '../shared/services/api';
 import { Upload, FileText, CheckCircle, AlertCircle, X, HelpCircle, Code2 } from 'lucide-react';
 import './BulkUpload.css';
 import { DB_SQL_MODULES } from '../data/databaseSQL';
@@ -8,7 +9,8 @@ import { CODING_LANGUAGES, PYTHON_MODULES, JAVA_MODULES, SQL_MODULES, DSA_MODULE
 import { APTITUDE_MODULES } from '../data/aptitude';
 
 const BulkUpload = ({ onComplete }) => {
-  const { isOnline, addActivityLog, modules, setModules, departments, currentUser } = useContext(AssessmentContext);
+  const { currentUser, isOnline } = useContext(AuthContext);
+  const { addActivityLog, modules, setModules, departments } = useContext(DataContext);
   const [uploadType, setUploadType] = useState('mcq'); // 'mcq' | 'coding'
   const [file, setFile] = useState(null);
   const [jsonInput, setJsonInput] = useState('');

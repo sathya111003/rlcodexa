@@ -1,10 +1,11 @@
 import React, { useContext, useState, useEffect } from 'react';
-import { AssessmentContext } from '../context/AssessmentContext';
+import { AuthContext, DataContext } from '../context';
 import * as hodService from '../shared/services/hodService';
 import { Compass, ShieldCheck } from 'lucide-react';
 
 const HodPortal = () => {
-  const { students, departments, isOnline } = useContext(AssessmentContext);
+  const { isOnline } = useContext(AuthContext);
+  const { students, departments } = useContext(DataContext);
   const [selectedDept, setSelectedDept] = useState(departments[0]);
   const [mode, setMode] = useState('analytics'); // 'analytics' or 'infractions'
 

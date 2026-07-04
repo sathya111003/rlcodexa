@@ -1,9 +1,9 @@
 import React, { useState, useContext } from 'react';
-import { AssessmentContext } from '../context/AssessmentContext';
+import { DataContext } from '../context';
 import { ShieldAlert, Key, Users, Award, Lock, Mail, ArrowRight, Sparkles } from 'lucide-react';
 
 const Login = ({ setCurrentPage }) => {
-  const { loginStudent } = useContext(AssessmentContext);
+  const { loginStudent } = useContext(DataContext);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [role, setRole] = useState('student');

@@ -1,5 +1,5 @@
 import React, { useState, useContext, useEffect } from 'react';
-import { AssessmentContext, AssessmentProvider } from './context/AssessmentContext';
+import { AuthContext, AppProvider } from './context';
 import ErrorBoundary from './components/ErrorBoundary';
 import CyberGrid from './components/CyberGrid';
 import Sidebar from './components/Sidebar';
@@ -21,7 +21,7 @@ import DatabaseSQL from './pages/DatabaseSQL';
 import ComputerFundamentals from './pages/ComputerFundamentals';
 
 const MainAppContent = () => {
-  const { currentUser, globalLoading } = useContext(AssessmentContext);
+  const { currentUser, globalLoading } = useContext(AuthContext);
   const [currentPage, setCurrentPage] = useState('login');
 
   // Handle routing redirects on authentication state change
@@ -163,11 +163,11 @@ const MainAppContent = () => {
 
 function App() {
   return (
-    <AssessmentProvider>
+    <AppProvider>
       <ErrorBoundary>
         <MainAppContent />
       </ErrorBoundary>
-    </AssessmentProvider>
+    </AppProvider>
   );
 }
 
