@@ -1,5 +1,6 @@
 import React, { useContext, useState, useEffect } from 'react';
-import { AssessmentContext, API_BASE_URL } from '../context/AssessmentContext';
+import { AssessmentContext } from '../context/AssessmentContext';
+import * as staffService from '../shared/services/staffService';
 import BulkUpload from '../components/BulkUpload';
 import { Users, Plus, FileText, ClipboardList, Code2, CheckCircle2, Upload, BookOpen, HelpCircle, Lock, Unlock } from 'lucide-react';
 
@@ -38,12 +39,7 @@ const StaffPortal = ({ mode }) => {
   const handleToggleModule = async (studentId, moduleId, isCurrentlyUnlocked) => {
     const endpoint = isCurrentlyUnlocked ? 'lock' : 'unlock';
     try {
-      const res = await fetch(`${API_BASE_URL}/trainer/students/${studentId}/${endpoint}`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ moduleId })
-      });
-      const data = await res.json();
+      const data = await staffService.toggleModuleAccess(studentId, moduleId, endpoint);
       if (data.success) {
         if (fetchBackendData) {
           await fetchBackendData();
@@ -97,8 +93,7 @@ const StaffPortal = ({ mode }) => {
   const fetchAssessments = async () => {
     if (isOnline) {
       try {
-        const res = await fetch(`${API_BASE_URL}/trainer/assessments`);
-        const data = await res.json();
+        const data = await staffService.fetchTrainerAssessments();
         setAssessments(data.filter(a => a.type === 'Quiz'));
         if (data.length > 0) setSelectedAssessmentId(data[0].assessmentId);
       } catch (e) { console.error(e); }
@@ -128,8 +123,7 @@ const StaffPortal = ({ mode }) => {
   const fetchSubmissions = async () => {
     if (isOnline) {
       try {
-        const res = await fetch(`${API_BASE_URL}/trainer/submissions`);
-        const data = await res.json();
+        const data = await staffService.fetchTrainerSubmissions();
         setSubmissions(data);
       } catch (e) { console.error(e); }
     } else {
@@ -141,12 +135,10 @@ const StaffPortal = ({ mode }) => {
     setKeysLoading(true);
     if (isOnline) {
       try {
-        const codRes = await fetch(`${API_BASE_URL}/student/questions/coding`);
-        const codData = await codRes.json();
+        const codData = await staffService.fetchCodingQuestions();
         setCodingQuestions(Array.isArray(codData) ? codData : []);
 
-        const quizRes = await fetch(`${API_BASE_URL}/student/questions/quiz/${selectedAssessmentId || 'ASM001'}`);
-        const quizData = await quizRes.json();
+        const quizData = await staffService.fetchQuizQuestions(selectedAssessmentId);
         setMcqQuestions(Array.isArray(quizData) ? quizData : []);
       } catch (e) {
         console.error("Error loading answer keys:", e);
@@ -247,18 +239,13 @@ const StaffPortal = ({ mode }) => {
 
     if (isOnline) {
       try {
-        const res = await fetch(`${API_BASE_URL}/trainer/questions/quiz`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            assessmentId: selectedAssessmentId,
-            question: quizQ,
-            options,
-            answer: quizAns,
-            module: selectedModule
-          })
+        const data = await staffService.addQuizQuestion({
+          assessmentId: selectedAssessmentId,
+          question: quizQ,
+          options,
+          answer: quizAns,
+          module: selectedModule
         });
-        const data = await res.json();
         if (data.success) {
           alert("MCQ Question added successfully!");
           setQuizQ(''); setQuizOptA(''); setQuizOptB(''); setQuizOptC(''); setQuizOptD(''); setQuizAns('');
@@ -283,19 +270,14 @@ const StaffPortal = ({ mode }) => {
 
     if (isOnline) {
       try {
-        const res = await fetch(`${API_BASE_URL}/trainer/questions/coding`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            title: codeTitle,
-            description: codeDesc,
-            difficulty: codeDiff,
-            language: [codeLang],
-            testCases: validTestCases,
-            module: selectedModule
-          })
+        const data = await staffService.addCodingQuestion({
+          title: codeTitle,
+          description: codeDesc,
+          difficulty: codeDiff,
+          language: [codeLang],
+          testCases: validTestCases,
+          module: selectedModule
         });
-        const data = await res.json();
         if (data.success) {
           alert("Coding Sandbox Question added successfully!");
           setCodeTitle(''); setCodeDesc(''); setTestCases([{ input: '', output: '' }]); setCustomModule('');

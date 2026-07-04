@@ -1,5 +1,6 @@
 import React, { useContext, useState, useEffect } from 'react';
 import { AssessmentContext } from '../context/AssessmentContext';
+import * as hodService from '../shared/services/hodService';
 import { Compass, ShieldCheck } from 'lucide-react';
 
 const HodPortal = () => {
@@ -20,14 +21,10 @@ const HodPortal = () => {
   const fetchHodData = async () => {
     if (isOnline) {
       try {
-        // Fetch reports
-        const repRes = await fetch(`http://localhost:5000/api/hod/reports?department=${encodeURIComponent(selectedDept)}`);
-        const repData = await repRes.json();
+        const repData = await hodService.fetchReports(selectedDept);
         setReportData(repData);
 
-        // Fetch infractions
-        const infRes = await fetch(`http://localhost:5000/api/hod/infractions?department=${encodeURIComponent(selectedDept)}`);
-        const infData = await infRes.json();
+        const infData = await hodService.fetchInfractions(selectedDept);
         setInfractions(infData);
       } catch (error) {
         console.error("Error fetching HOD data:", error);

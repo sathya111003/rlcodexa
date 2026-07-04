@@ -1,5 +1,7 @@
 import React, { useContext, useState, useEffect } from 'react';
-import { AssessmentContext, API_BASE_URL } from '../context/AssessmentContext';
+import { AssessmentContext } from '../context/AssessmentContext';
+import * as adminService from '../shared/services/adminService';
+import * as staffService from '../shared/services/staffService';
 import { 
   ShieldAlert, 
   Terminal, 
@@ -119,8 +121,7 @@ const AdminPortal = () => {
   const fetchColleges = async () => {
     if (isOnline) {
       try {
-        const res = await fetch(`${API_BASE_URL}/admin/colleges`);
-        const data = await res.json();
+        const data = await adminService.fetchColleges();
         setColleges(data);
       } catch (e) { console.error(e); }
     } else {
@@ -131,8 +132,7 @@ const AdminPortal = () => {
   const fetchStaff = async () => {
     if (isOnline) {
       try {
-        const res = await fetch(`${API_BASE_URL}/admin/staff`);
-        const data = await res.json();
+        const data = await adminService.fetchStaff();
         setStaff(data);
       } catch (e) { console.error(e); }
     } else {
@@ -143,8 +143,7 @@ const AdminPortal = () => {
   const fetchAssessments = async () => {
     if (isOnline) {
       try {
-        const res = await fetch(`${API_BASE_URL}/trainer/assessments`);
-        const data = await res.json();
+        const data = await staffService.fetchTrainerAssessments();
         setAssessments(data);
         const quizAss = data.filter(a => a.type === 'Quiz');
         if (quizAss.length > 0) {
@@ -177,12 +176,7 @@ const AdminPortal = () => {
 
     if (isOnline) {
       try {
-        const res = await fetch(`${API_BASE_URL}/admin/colleges`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ collegeId: newClgId, collegeName: newClgName, location: newClgLoc })
-        });
-        const data = await res.json();
+        const data = await adminService.createCollege({ collegeId: newClgId, collegeName: newClgName, location: newClgLoc });
         if (data.success) {
           alert("College created successfully!");
           fetchColleges();
@@ -231,22 +225,17 @@ const AdminPortal = () => {
 
     if (isOnline) {
       try {
-        const res = await fetch(`${API_BASE_URL}/admin/staff`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            name: staffName,
-            email: staffEmail,
-            password: staffPass,
-            role: staffRole,
-            phone: staffPhone,
-            department: staffDept,
-            college: staffCollege || (colleges[0]?.collegeName || "ABC Engineering College"),
-            specialization: staffSpec,
-            experience: staffExp
-          })
+        const data = await adminService.createStaff({
+          name: staffName,
+          email: staffEmail,
+          password: staffPass,
+          role: staffRole,
+          phone: staffPhone,
+          department: staffDept,
+          college: staffCollege || (colleges[0]?.collegeName || "ABC Engineering College"),
+          specialization: staffSpec,
+          experience: staffExp
         });
-        const data = await res.json();
         if (data.success) {
           alert(`Staff user (${staffRole}) created successfully!`);
           fetchStaff();
@@ -315,12 +304,7 @@ const AdminPortal = () => {
 
     if (isOnline) {
       try {
-        const res = await fetch(`${API_BASE_URL}/trainer/assessments`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ title: assTitle, type: assType, duration: assDuration, totalMarks: assMarks, createdBy: "TR001" })
-        });
-        const data = await res.json();
+        const data = await staffService.createAssessment({ title: assTitle, type: assType, duration: assDuration, totalMarks: assMarks, createdBy: "TR001" });
         if (data.success) {
           alert("Assessment created successfully!");
           fetchAssessments();
@@ -349,18 +333,13 @@ const AdminPortal = () => {
 
     if (isOnline) {
       try {
-        const res = await fetch(`${API_BASE_URL}/trainer/questions/quiz`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            assessmentId: selectedAssessmentId,
-            question: quizQ,
-            options,
-            answer: quizAns,
-            module: qModule
-          })
+        const data = await staffService.addQuizQuestion({
+          assessmentId: selectedAssessmentId,
+          question: quizQ,
+          options,
+          answer: quizAns,
+          module: qModule
         });
-        const data = await res.json();
         if (data.success) {
           alert("MCQ Question added successfully!");
           setQuizQ(''); setQuizOptA(''); setQuizOptB(''); setQuizOptC(''); setQuizOptD(''); setQuizAns('');
@@ -381,19 +360,14 @@ const AdminPortal = () => {
 
     if (isOnline) {
       try {
-        const res = await fetch(`${API_BASE_URL}/trainer/questions/coding`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            title: codeTitle,
-            description: codeDesc,
-            difficulty: codeDiff,
-            language: [codeLang],
-            testCases: [{ input: tcInput, output: tcOutput }],
-            module: codeModule
-          })
+        const data = await staffService.addCodingQuestion({
+          title: codeTitle,
+          description: codeDesc,
+          difficulty: codeDiff,
+          language: [codeLang],
+          testCases: [{ input: tcInput, output: tcOutput }],
+          module: codeModule
         });
-        const data = await res.json();
         if (data.success) {
           alert("Coding Sandbox Question added successfully!");
           setCodeTitle(''); setCodeDesc(''); setTcInput(''); setTcOutput('');
@@ -412,18 +386,13 @@ const AdminPortal = () => {
 
     if (isOnline) {
       try {
-        const res = await fetch(`${API_BASE_URL}/admin/students/whitelist`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            rollNo: newId,
-            name: newName,
-            email: newEmail || `${newName.toLowerCase().replace(' ', '.')}@codegate.edu`,
-            password: newPassword || 'default123',
-            college: whitelistCollege || (colleges[0]?.collegeName || "ABC Engineering College")
-          })
+        const data = await adminService.createWhitelistSlot({
+          rollNo: newId,
+          name: newName,
+          email: newEmail || `${newName.toLowerCase().replace(' ', '.')}@codegate.edu`,
+          password: newPassword || 'default123',
+          college: whitelistCollege || (colleges[0]?.collegeName || "ABC Engineering College")
         });
-        const data = await res.json();
         if (data.success) {
           alert(`Successfully whitelisted student slot: ${newId}`);
           refreshData();

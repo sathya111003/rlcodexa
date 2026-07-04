@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useContext, useRef, useCallback } from 'react';
 import { AssessmentContext } from '../context/AssessmentContext';
+import * as quizService from '../shared/services/quizService';
 import SecureMonitor from '../components/SecureMonitor';
 import { Clock, ShieldCheck, ChevronRight, ChevronLeft, Send, Sparkles, AlertTriangle } from 'lucide-react';
 
@@ -77,8 +78,7 @@ const Quiz = ({ setCurrentPage }) => {
     const fetchQuestions = async () => {
       if (isOnline) {
         try {
-          const res = await fetch(`http://localhost:5000/api/student/questions/quiz/ASM001`);
-          const data = await res.json();
+          const data = await quizService.fetchQuizQuestions('ASM001');
           if (data && data.length > 0) {
             const formatted = data.map((q, idx) => ({
               id: q.questionNo || idx + 1,
