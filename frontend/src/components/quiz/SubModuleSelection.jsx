@@ -1,7 +1,7 @@
 import React from 'react';
 import { CheckCircle, ArrowLeft, Brain } from 'lucide-react';
 
-const SubModuleCard = React.memo(({ sm, done, onSelect }) => (
+const SubModuleCard = React.memo(({ sm, done, onSelect, questionsCount }) => (
   <div
     className={`glass-panel aptitude-card${done ? ' completed' : ''}`}
     style={{
@@ -16,11 +16,11 @@ const SubModuleCard = React.memo(({ sm, done, onSelect }) => (
           <CheckCircle size={14} /> Done
         </span>
       ) : (
-        <span style={{ color: 'var(--secondary-cyan)', fontSize: '12px' }}>{sm.groups ? `${sm.groups.length} modules` : `${sm.questions.length} Qs`}</span>
+        <span style={{ color: 'var(--secondary-cyan)', fontSize: '12px' }}>{sm.groups ? `${sm.groups.length} modules` : `${questionsCount} Qs`}</span>
       )}
     </div>
     <p style={{ color: 'var(--text-muted)', fontSize: '12px' }}>
-      {sm.groups ? `${sm.groups.length} modules • Score tracked` : '5 multiple choice questions • Score tracked'}
+      {sm.groups ? `${questionsCount} questions across ${sm.groups.length} modules • Score tracked` : `${questionsCount} multiple choice questions • Score tracked`}
     </p>
   </div>
 ));
@@ -46,7 +46,13 @@ const SubModuleSelection = React.memo(({ module, onSelectSubModule, onBack, isSu
         {module.subModules.map(sm => {
           const done = isSubModuleComplete(sm);
           return (
-            <SubModuleCard key={sm.id} sm={sm} done={done} onSelect={onSelectSubModule} />
+            <SubModuleCard
+              key={sm.id}
+              sm={sm}
+              done={done}
+              onSelect={onSelectSubModule}
+              questionsCount={subModuleQsCount(sm)}
+            />
           );
         })}
       </div>

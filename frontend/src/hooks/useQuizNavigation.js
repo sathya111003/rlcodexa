@@ -13,6 +13,7 @@ export function useQuizNavigation({
   setSubmitted,
   setScore,
   saveAssessmentResult,
+  moduleType = 'aptitude',
 }) {
   const handleSelectAnswer = useCallback((qIdx, optIdx) => {
     setSubmitted(false);
@@ -32,8 +33,8 @@ export function useQuizNavigation({
     const pct = Math.round((correct / activeQuestions.length) * 100);
     setScore(pct);
     setSubmitted(true);
-    saveAssessmentResult('aptitude', completionId, pct);
-  }, [activeQuestions, completionId, selectedAnswers, saveAssessmentResult, setScore, setSubmitted]);
+    saveAssessmentResult(moduleType, completionId, pct);
+  }, [activeQuestions, completionId, selectedAnswers, saveAssessmentResult, setScore, setSubmitted, moduleType]);
 
   const handleNext = useCallback(() => {
     setCurrentIdx(prev => Math.min(activeQuestions.length - 1, prev + 1));

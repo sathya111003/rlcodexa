@@ -9,6 +9,7 @@ const Module = sequelize.define('Module', {
   collegeId:    { type: DataTypes.STRING(20),  defaultValue: '' },
   semesterId:   { type: DataTypes.STRING(50),  defaultValue: '' },
   totalTopics:  { type: DataTypes.INTEGER,     defaultValue: 0 },
+  type:         { type: DataTypes.ENUM('mcq','coding'), defaultValue: 'mcq' },
   createdBy:    { type: DataTypes.STRING(20),  defaultValue: '' },
   status:       { type: DataTypes.ENUM('active','inactive'), defaultValue: 'active' },
   createdAt:    { type: DataTypes.DATE,        defaultValue: DataTypes.NOW }

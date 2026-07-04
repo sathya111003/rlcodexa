@@ -1,8 +1,9 @@
 const express = require('express');
 const router  = express.Router();
 const { Op }  = require('sequelize');
+const logger  = require('../utils/logger');
 const User          = require('../models/User');
-const { StudentProfile } = require('../models/Profile');
+const { StudentProfile, TrainerProfile, HodProfile } = require('../models/Profile');
 const { LoginHistory, ActivityLog } = require('../models/Log');
 
 const calculateLevel = (points) => {
@@ -46,13 +47,15 @@ router.post('/register', async (req, res) => {
 
     await ActivityLog.create({ userId: user.userId, role: 'student', action: 'REGISTRATION', details: `Registered Whitelist ID: ${rollNo}` });
 
+    logger.info('STUDENT_REGISTERED', { studentId: profile.studentId, name: user.name });
+
     return res.json({
       success: true,
       message: `Registration successful! Whitelisted student ${name} is authorized.`,
       student: { id: profile.studentId, name: user.name, email: user.email, department: profile.department, points: profile.points, level: profile.level }
     });
   } catch (error) {
-    console.error("Register error:", error);
+    logger.error('REGISTER_ERROR', { body: { ...req.body, password: undefined }, error: error.message });
     res.status(500).json({ success: false, message: "Server error during registration." });
   }
 });
@@ -65,18 +68,28 @@ router.post('/login', async (req, res) => {
       return res.status(400).json({ success: false, message: "Please enter all credentials." });
 
     const emailLower = email.trim().toLowerCase();
+    logger.debug('LOGIN_ATTEMPT', { email: emailLower, role });
+
     const user = await User.findOne({ where: { email: emailLower, role } });
-    if (!user)
+    if (!user) {
+      logger.warn('LOGIN_FAILED', { email: emailLower, role, reason: 'user_not_found' });
       return res.status(400).json({ success: false, message: `Access denied. Invalid credentials for role ${role.toUpperCase()}.` });
+    }
 
-    if (user.password !== password)
+    if (user.password !== password) {
+      logger.warn('LOGIN_FAILED', { email: emailLower, role, reason: 'wrong_password' });
       return res.status(400).json({ success: false, message: "Incorrect password." });
+    }
 
-    if (user.status === 'pending')
+    if (user.status === 'pending') {
+      logger.warn('LOGIN_FAILED', { email: emailLower, role, reason: 'pending_approval' });
       return res.status(400).json({ success: false, message: "Account registration is pending admin approval." });
+    }
 
-    if (user.status !== 'active')
+    if (user.status !== 'active') {
+      logger.warn('LOGIN_FAILED', { email: emailLower, role, reason: 'inactive' });
       return res.status(400).json({ success: false, message: "Account is inactive or pending registration." });
+    }
 
     let payload = { userId: user.userId, name: user.name, email: user.email, role: user.role };
     let rewardAdded = false;
@@ -107,14 +120,32 @@ router.post('/login', async (req, res) => {
       payload = { ...payload, id: profile.studentId, studentId: profile.studentId, registerNo: profile.registerNo,
         department: profile.department, year: profile.year, semester: profile.semester, college: profile.college,
         points: profile.points, level: profile.level, completedAssessments: profile.completedAssessments,
-        assessmentCompleted: profile.assessmentCompleted };
+        completedModules: profile.completedModules };
+    } else if (role === 'trainer') {
+      const profile = await TrainerProfile.findOne({ where: { userId: user.userId } });
+      if (profile) {
+        payload = { ...payload, trainerId: profile.trainerId,
+          college: profile.college, collegeId: profile.collegeId,
+          department: profile.department, departmentId: profile.departmentId,
+          specialization: profile.specialization, experience: profile.experience };
+      }
+      await ActivityLog.create({ userId: user.userId, role: user.role, action: 'LOGIN', details: `Role terminal authorized: ${user.role.toUpperCase()}` });
+    } else if (role === 'hod') {
+      const profile = await HodProfile.findOne({ where: { userId: user.userId } });
+      if (profile) {
+        payload = { ...payload, hodId: profile.hodId,
+          college: profile.college, collegeId: profile.collegeId,
+          department: profile.department, departmentId: profile.departmentId };
+      }
+      await ActivityLog.create({ userId: user.userId, role: user.role, action: 'LOGIN', details: `Role terminal authorized: ${user.role.toUpperCase()}` });
     } else {
       await ActivityLog.create({ userId: user.userId, role: user.role, action: 'LOGIN', details: `Role terminal authorized: ${user.role.toUpperCase()}` });
     }
 
+    logger.info('LOGIN_SUCCESS', { userId: user.userId, name: user.name, role: user.role });
     return res.json({ success: true, user: payload, rewardAdded });
   } catch (error) {
-    console.error("Login error:", error);
+    logger.error('LOGIN_ERROR', { email: req.body.email, role: req.body.role, error: error.message });
     res.status(500).json({ success: false, message: "Server error during login." });
   }
 });
@@ -152,13 +183,15 @@ router.post('/register-direct', async (req, res) => {
 
     await ActivityLog.create({ userId: user.userId, role: 'student', action: 'REGISTRATION', details: `Directly registered student ID: ${rollUpper} under College: ${college}` });
 
+    logger.info('STUDENT_DIRECT_REGISTERED', { studentId: rollUpper, name, college });
+
     return res.json({
       success: true,
       message: `Registration successful! Student ${name} is authorized.`,
       student: { id: profile.studentId, name: user.name, email: user.email, department: profile.department, points: profile.points, level: profile.level }
     });
   } catch (error) {
-    console.error("Direct Register error:", error);
+    logger.error('DIRECT_REGISTER_ERROR', { body: { ...req.body, password: undefined }, error: error.message });
     res.status(500).json({ success: false, message: "Server error during direct registration." });
   }
 });

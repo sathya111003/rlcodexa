@@ -9,8 +9,9 @@ const Evaluation         = require('../models/Evaluation');
 const AssessmentResult   = require('../models/AssessmentResult');
 const { QuizQuestion, CodingQuestion } = require('../models/Question');
 const { QuizSubmission, CodingSubmission } = require('../models/Submission');
-const { StudentProfile } = require('../models/Profile');
+const { StudentProfile, HodProfile } = require('../models/Profile');
 const User               = require('../models/User');
+const logger             = require('../utils/logger');
 
 // ── ASSESSMENT MANAGEMENT ─────────────────────────────────────
 router.get('/assessments', async (req, res) => {
@@ -73,13 +74,59 @@ router.delete('/schedules/:scheduleId', async (req, res) => {
   } catch { res.status(500).json({ success: false, message: "Error deleting schedule." }); }
 });
 
-// ── MODULE ASSIGNMENT ─────────────────────────────────────────
+// ── MODULE CRUD ───────────────────────────────────────────────
 router.get('/modules', async (req, res) => {
   try {
     const modules = await Module.findAll({ where: { status: 'active' }, order: [['createdAt','DESC']] });
     res.json(modules);
   } catch { res.status(500).json({ success: false, message: "Error fetching modules." }); }
 });
+
+router.post('/modules', async (req, res) => {
+  const { moduleName, description, departmentId, collegeId, semesterId, createdBy, type } = req.body;
+  try {
+    if (!moduleName) return res.status(400).json({ success: false, message: "Module name is required." });
+    const moduleId = 'MOD' + Math.floor(100 + Math.random() * 900);
+    const mod = await Module.create({ moduleId, moduleName: moduleName.trim(),
+      description: description || '', departmentId: departmentId || '',
+      collegeId: collegeId || '', semesterId: semesterId || '',
+      createdBy: createdBy || '', type: type || 'mcq', status: 'active' });
+    res.json({ success: true, module: mod });
+  } catch (error) {
+    logger.error("Module create error:", error);
+    res.status(500).json({ success: false, message: "Error creating module." });
+  }
+});
+
+router.put('/modules/:moduleId', async (req, res) => {
+  const { moduleName, description, status } = req.body;
+  try {
+    const mod = await Module.findOne({ where: { moduleId: req.params.moduleId } });
+    if (!mod) return res.status(404).json({ success: false, message: "Module not found." });
+    if (moduleName) mod.moduleName = moduleName.trim();
+    if (description !== undefined) mod.description = description;
+    if (status) mod.status = status;
+    await mod.save();
+    res.json({ success: true, module: mod });
+  } catch (error) {
+    logger.error("Module update error:", error);
+    res.status(500).json({ success: false, message: "Error updating module." });
+  }
+});
+
+router.delete('/modules/:moduleId', async (req, res) => {
+  try {
+    const mod = await Module.findOne({ where: { moduleId: req.params.moduleId } });
+    if (!mod) return res.status(404).json({ success: false, message: "Module not found." });
+    await Module.update({ status: 'inactive' }, { where: { moduleId: req.params.moduleId } });
+    res.json({ success: true, message: "Module deactivated." });
+  } catch (error) {
+    logger.error("Module delete error:", error);
+    res.status(500).json({ success: false, message: "Error deactivating module." });
+  }
+});
+
+// ── MODULE ASSIGNMENT ─────────────────────────────────────────
 
 router.post('/modules/assign', async (req, res) => {
   const { moduleId, studentIds, batchId, assignedBy } = req.body;
@@ -98,11 +145,11 @@ router.post('/modules/assign', async (req, res) => {
       try {
         await StudentModule.create({ studentId: sid, moduleId, assignedBy: assignedBy || '', status: 'assigned' });
         assignedCount++;
-      } catch (e) { if (!e.message.includes('Validation error')) console.error(e); } // skip duplicates
+      } catch (e) { if (!e.message.includes('Validation error')) logger.error(e); } // skip duplicates
     }
     res.json({ success: true, message: `Module assigned to ${assignedCount} students.`, assignedCount });
   } catch (error) {
-    console.error("Module assign error:", error);
+    logger.error("Module assign error:", error);
     res.status(500).json({ success: false, message: "Error assigning module." });
   }
 });
@@ -132,7 +179,7 @@ router.post('/questions/quiz', async (req, res) => {
       module: module || "Module 1", moduleId: moduleId || '' });
     res.json({ success: true, question: quizQ });
   } catch (error) {
-    console.error(error);
+    logger.error(error);
     res.status(500).json({ success: false, message: "Error adding quiz question." });
   }
 });
@@ -147,7 +194,7 @@ router.post('/questions/coding', async (req, res) => {
       testCases: testCases || [], module: module || "Module 1", moduleId: moduleId || '' });
     res.json({ success: true, question: codingQ });
   } catch (error) {
-    console.error(error);
+    logger.error(error);
     res.status(500).json({ success: false, message: "Error adding coding question." });
   }
 });
@@ -204,7 +251,7 @@ router.get('/submissions', async (req, res) => {
     formattedSubs.sort((a,b) => new Date(b.submittedAt) - new Date(a.submittedAt));
     res.json(formattedSubs);
   } catch (error) {
-    console.error("Submissions fetch error:", error);
+    logger.error("Submissions fetch error:", error);
     res.status(500).json({ success: false, message: "Error compiling submissions report." });
   }
 });
@@ -232,7 +279,7 @@ router.post('/evaluate', async (req, res) => {
 
     res.json({ success: true, evaluation, percentage, grade });
   } catch (error) {
-    console.error("Evaluation error:", error);
+    logger.error("Evaluation error:", error);
     res.status(500).json({ success: false, message: "Error evaluating submission." });
   }
 });
@@ -250,7 +297,7 @@ router.get('/results', async (req, res) => {
     }
     res.json(enriched);
   } catch (error) {
-    console.error("Error fetching results:", error);
+    logger.error("Error fetching results:", error);
     res.status(500).json({ success: false, message: "Error fetching results." });
   }
 });
@@ -284,8 +331,31 @@ router.post('/questions/bulk', async (req, res) => {
     }
     return res.json({ success: true, count: createdQuestions.length, questions: createdQuestions });
   } catch (error) {
-    console.error("Bulk upload error:", error);
+    logger.error("Bulk upload error:", error);
     res.status(500).json({ success: false, message: "Error performing bulk upload." });
+  }
+});
+
+// ── HOD INFO ──────────────────────────────────────────────────
+router.get('/hod-info', async (req, res) => {
+  try {
+    const { collegeId, departmentId } = req.query;
+    const where = {};
+    if (collegeId)    where.collegeId    = collegeId;
+    if (departmentId) where.departmentId = departmentId;
+    const hodProfile = await HodProfile.findOne({ where });
+    if (!hodProfile)
+      return res.json({ success: false, message: "No HOD found for this college/department." });
+    const hodUser = await User.findOne({ where: { userId: hodProfile.userId } });
+    res.json({
+      success: true,
+      hodName: hodUser ? hodUser.name : 'Unknown',
+      hodEmail: hodUser ? hodUser.email : '',
+      hodId: hodProfile.hodId
+    });
+  } catch (error) {
+    logger.error("HOD info error:", error);
+    res.status(500).json({ success: false, message: "Error fetching HOD info." });
   }
 });
 

@@ -767,3 +767,330 @@ Before generating code, ensure:
 ☑ Production-ready code.
 
 ☑ Maintainable and scalable architecture.
+
+---
+
+# 24. Component Splitting Rules
+
+## Single Responsibility Principle (SRP)
+
+Every component should have only **one responsibility**.
+
+**Bad**
+
+```
+Dashboard.jsx
+
+- Header
+- Sidebar
+- Statistics
+- Student List
+- Filters
+- Search
+- Pagination
+- Dialogs
+- API Logic
+```
+
+**Good**
+
+```
+Dashboard/
+│
+├── Dashboard.jsx
+├── useDashboard.js
+├── useDashboardStyle.js
+│
+├── components/
+│   ├── DashboardHeader/
+│   ├── StatisticsCard/
+│   ├── StudentTable/
+│   ├── SearchBar/
+│   ├── FilterPanel/
+│   ├── Pagination/
+│   └── DeleteDialog/
+```
+
+Dashboard.jsx becomes only:
+
+```jsx
+<>
+    <DashboardHeader />
+
+    <StatisticsCard />
+
+    <SearchBar />
+
+    <FilterPanel />
+
+    <StudentTable />
+
+    <Pagination />
+
+    <DeleteDialog />
+</>
+```
+
+---
+
+# 25. Component Size Rules
+
+Split a component when:
+
+- More than **250-300 lines**
+- More than **3 sections**
+- More than **5 child components**
+- More than **10 props**
+- JSX becomes difficult to read
+- Contains multiple dialogs
+- Contains multiple tables
+- Contains multiple forms
+
+---
+
+# 26. Large Form Rule
+
+Instead of
+
+```
+StudentForm.jsx
+
+800 lines
+```
+
+Split into
+
+```
+StudentForm/
+│
+├── StudentForm.jsx
+├── PersonalInformation.jsx
+├── AddressInformation.jsx
+├── AcademicInformation.jsx
+├── ParentInformation.jsx
+├── Documents.jsx
+└── Review.jsx
+```
+
+---
+
+# 27. Dialog Rule
+
+Every dialog should be its own component.
+
+Bad
+
+```
+Dashboard.jsx
+
+<Dialog />
+
+<Dialog />
+
+<Dialog />
+
+<Dialog />
+```
+
+Good
+
+```
+components/
+
+CreateStudentDialog/
+
+DeleteStudentDialog/
+
+UpdateStudentDialog/
+
+ViewStudentDialog/
+```
+
+---
+
+# 28. Table Rule
+
+Never keep table rows inside the page.
+
+Bad
+
+```
+Dashboard.jsx
+
+<Table>
+
+100+ lines
+
+</Table>
+```
+
+Good
+
+```
+StudentTable/
+
+StudentTable.jsx
+
+StudentTableRow.jsx
+
+TableToolbar.jsx
+
+TablePagination.jsx
+```
+
+---
+
+# 29. Card Rule
+
+Every card should be reusable.
+
+```
+StudentCard/
+
+TeacherCard/
+
+CourseCard/
+
+ModuleCard/
+
+QuestionCard/
+```
+
+---
+
+# 30. Hook Rule
+
+Every large component should have its own hook.
+
+Example
+
+```
+StudentTable/
+
+StudentTable.jsx
+
+useStudentTable.js
+
+useStudentTableStyle.js
+```
+
+---
+
+# 31. Maximum File Size
+
+Component
+
+≤ 250 lines
+
+Hook
+
+≤ 300 lines
+
+Style
+
+≤ 200 lines
+
+Service
+
+≤ 300 lines
+
+Validation
+
+≤ 200 lines
+
+If exceeded, split the file.
+
+---
+
+# 32. Folder Structure Example
+
+```
+Students/
+
+Students.jsx
+
+useStudents.js
+
+useStudentsStyle.js
+
+components/
+
+    StudentHeader/
+
+    StudentFilter/
+
+    StudentSearch/
+
+    StudentTable/
+
+    StudentPagination/
+
+    StudentDialogs/
+
+        CreateStudentDialog/
+
+        EditStudentDialog/
+
+        DeleteStudentDialog/
+
+        ViewStudentDialog/
+```
+
+---
+
+# 33. Rendering Rule
+
+Pages should only compose components.
+
+Good
+
+```jsx
+return (
+    <>
+        <Header />
+
+        <Search />
+
+        <Filter />
+
+        <StudentTable />
+
+        <Pagination />
+
+        <Dialogs />
+    </>
+);
+```
+
+Avoid writing hundreds of lines of JSX directly inside the page.
+
+---
+
+# 34. Reusability Rule
+
+Before creating a new component, ask:
+
+- Can this component be reused?
+- Can this hook be reused?
+- Can this style file be reused?
+- Can this utility function be reused?
+
+If yes, place it under `components/`, `hooks/`, or `utils/` instead of inside a page.
+
+---
+
+# 35. Golden Rule
+
+A page should act as an **orchestrator**, not an implementation file.
+
+Page
+    ↓
+Reusable Components
+    ↓
+Custom Hooks
+    ↓
+Services
+    ↓
+API
+
+Keep pages simple and readable. If you can understand a page within one minute, the structure is probably good.

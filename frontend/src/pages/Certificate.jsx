@@ -1,9 +1,9 @@
 import React, { useContext, useRef } from 'react';
-import { AssessmentContext } from '../context/AssessmentContext';
+import { AuthContext } from '../context';
 import { Award, ShieldCheck, Printer, ArrowLeft, Terminal } from 'lucide-react';
 
 const Certificate = () => {
-  const { currentUser } = useContext(AssessmentContext);
+  const { currentUser } = useContext(AuthContext);
   const certRef = useRef();
 
   if (!currentUser || !currentUser.weeklyCertIssued) {

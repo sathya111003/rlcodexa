@@ -1,9 +1,9 @@
 import React, { useEffect, useContext } from 'react';
-import { AssessmentContext } from '../context/AssessmentContext';
+import { DataContext } from '../context';
 import { ShieldAlert } from 'lucide-react';
 
 const SecureMonitor = ({ active }) => {
-  const { addInfraction, securityOverlay, clearSecurityOverlay } = useContext(AssessmentContext);
+  const { addInfraction, securityOverlay, clearSecurityOverlay } = useContext(DataContext);
 
   useEffect(() => {
     if (!active) return;
@@ -45,12 +45,40 @@ const SecureMonitor = ({ active }) => {
       addInfraction("Window Focus Lost", "Lost browser window focus. Clicking outside exam area.");
     };
 
+    // Fullscreen check disabled
+
+    const handleKeyDown = (e) => {
+      if (!active) return;
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        addInfraction("Escape Pressed", "Pressing Escape during the assessment is prohibited.");
+      }
+      if ((e.key === 'd' || e.key === 'D') && (e.metaKey || e.ctrlKey)) {
+        e.preventDefault();
+        e.stopPropagation();
+        addInfraction("Browser Shortcut Blocked", "Bookmarking or leaving via shortcut is blocked during the exam.");
+      }
+    };
+
+    const handleBeforeUnload = (e) => {
+      if (!active) return;
+      const message = "You are currently in an active exam. Leaving now may lose your answers.";
+      e.preventDefault();
+      e.returnValue = message;
+      return message;
+    };
+
     // Attach listeners
     document.addEventListener('copy', handleCopy);
     document.addEventListener('paste', handlePaste);
     document.addEventListener('visibilitychange', handleVisibilityChange);
     window.addEventListener('resize', handleResize);
     window.addEventListener('blur', handleBlur);
+    // Fullscreen listeners removed
+
+    window.addEventListener('keydown', handleKeyDown, true);
+    window.addEventListener('beforeunload', handleBeforeUnload);
 
     return () => {
       document.removeEventListener('copy', handleCopy);
@@ -58,6 +86,10 @@ const SecureMonitor = ({ active }) => {
       document.removeEventListener('visibilitychange', handleVisibilityChange);
       window.removeEventListener('resize', handleResize);
       window.removeEventListener('blur', handleBlur);
+    // Fullscreen cleanup removed
+
+      window.removeEventListener('keydown', handleKeyDown, true);
+      window.removeEventListener('beforeunload', handleBeforeUnload);
     };
   }, [active, addInfraction]);
 

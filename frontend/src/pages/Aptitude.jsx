@@ -1,7 +1,7 @@
 import React, { useContext } from 'react';
-import { AssessmentContext } from '../context/AssessmentContext';
+import { DataContext } from '../context';
 import { Brain, ArrowLeft } from 'lucide-react';
-import { APTITUDE_MODULES } from '../data/aptitudeModules';
+import { APTITUDE_MODULES } from '../data/aptitude';
 import { useAssessment } from '../hooks/useAssessment';
 import ModuleSelection from '../components/quiz/ModuleSelection';
 import SubModuleSelection from '../components/quiz/SubModuleSelection';
@@ -10,7 +10,7 @@ import QuestionView from '../components/quiz/QuestionView';
 import '../styles/Aptitude.css';
 
 const Aptitude = ({ setCurrentPage }) => {
-  const { addActivityLog } = useContext(AssessmentContext);
+  const { addActivityLog } = useContext(DataContext);
 
   const {
     selectedModule, setSelectedModule,
@@ -57,7 +57,7 @@ const Aptitude = ({ setCurrentPage }) => {
           </div>
         </div>
         <p style={{ color: 'var(--text-muted)', fontSize: '14px', marginBottom: '24px' }}>
-          Select a module to begin. Each module has sub-modules with 5 questions each.
+          Select a module to begin. Each module contains sub-modules and grouped topics with real question counts.
         </p>
         <ModuleSelection
           modules={APTITUDE_MODULES}

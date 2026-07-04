@@ -1,11 +1,29 @@
-import React, { createContext, useState, useEffect } from 'react';
+import React, { createContext, useState, useEffect, useContext, useRef } from 'react';
 import confetti from 'canvas-confetti';
+import { INITIAL_STUDENT_WHITELIST } from '../data/whitelistData';
+import { AuthContext } from './AuthContext';
+import {
+  fetchStudents,
+  fetchSyslogs,
+  fetchColleges,
+  fetchDepartments,
+  fetchBatches,
+  fetchSections,
+  fetchSemesters,
+  fetchModules,
+  fetchAnalytics,
+  register,
+  registerDirect,
+  login,
+  logout,
+  saveCompletedModule
+} from '../services/authService';
 
-export const API_BASE_URL = typeof window !== 'undefined' && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
+export const DataContext = createContext();
+
+const API_BASE_URL = typeof window !== 'undefined' && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
   ? 'http://localhost:5000/api'
-  : 'https://rlcodexa-assesment.onrender.com/api';
-
-export const AssessmentContext = createContext();
+  : 'https://rlcodexabackendlast.onrender.com/api';
 
 const DEPARTMENTS = [
   "Computer Science & Engineering",
@@ -13,7 +31,9 @@ const DEPARTMENTS = [
   "Artificial Intelligence & Data Science",
   "Electronics & Communication Engineering",
   "BCA"
-]; const playSuccessSound = () => {
+];
+
+const playSuccessSound = () => {
   try {
     const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
     const playNote = (frequency, startTime, duration) => {
@@ -35,25 +55,15 @@ const DEPARTMENTS = [
     console.error("Audio Context error:", e);
   }
 };
-export const AssessmentProvider = ({ children }) => {
-  const [isOnline, setIsOnline] = useState(false);
-  const [globalLoading, setGlobalLoading] = useState(true);
+
+export const DataProvider = ({ children }) => {
+  const { isOnline, setIsOnline, currentUser, setCurrentUser, checkStatus, setGlobalLoading } = useContext(AuthContext);
+
   const [currentDay, setCurrentDay] = useState('Monday-Friday');
   const [securityOverlay, setSecurityOverlay] = useState(null);
 
   const [students, setStudents] = useState([]);
   const [colleges, setColleges] = useState([]);
-  const [currentUser, setCurrentUser] = useState(() => {
-    const savedUser = localStorage.getItem('currentUser');
-    if (savedUser) {
-      try {
-        return JSON.parse(savedUser);
-      } catch (e) {
-        return null;
-      }
-    }
-    return null;
-  });
   const [activityLogs, setActivityLogs] = useState([]);
 
   const [departments, setDepartments] = useState([]);
@@ -61,142 +71,177 @@ export const AssessmentProvider = ({ children }) => {
   const [sections, setSections] = useState([]);
   const [semesters, setSemesters] = useState([]);
   const [modules, setModules] = useState([]);
-  const [completedModules, setCompletedModules] = useState({});
-
-  // ── Entry Assessment gate state ───────────────────────────
-  const [entryAssessmentCompleted, setEntryAssessmentCompleted] = useState(false);
-
-  // Check backend server status
-  const checkStatus = async () => {
+  const [analytics, setAnalytics] = useState(null);
+  const [completedModules, setCompletedModules] = useState(() => {
     try {
-      const res = await fetch(`${API_BASE_URL}/health`);
-      const data = await res.json();
-      if (data.status === 'online') {
-        setIsOnline(true);
-        return true;
-      }
-      setIsOnline(false);
-      return false;
+      const saved = localStorage.getItem('codegate_v2_completed_modules');
+      return saved ? JSON.parse(saved) : {};
     } catch (e) {
-      setIsOnline(false);
-      return false;
+      return {};
     }
+  });
+
+  const processModuleData = (moduleData) => {
+    let result = moduleData;
+    try {
+      const localMods = JSON.parse(localStorage.getItem('codegate_v2_modules') || '[]');
+      if (Array.isArray(localMods) && localMods.length > 0) {
+        const existingKeys = new Set((result || []).map(m => m.moduleId || m.id || m.moduleName || m.title));
+        const merged = [...(result || [])];
+        localMods.forEach(lm => {
+          const key = lm.moduleId || lm.id || lm.moduleName || lm.title;
+          if (!existingKeys.has(key)) merged.push(lm);
+        });
+        result = merged;
+      }
+    } catch (e) {}
+    return result;
   };
 
-  // Fetch data from Express backend
-  const fetchBackendData = async () => {
+  const fetchBackendData = async (deferNonCritical = false, userParam = undefined) => {
+    const activeUser = userParam !== undefined ? userParam : currentUser;
     try {
-      const studentsRes = await fetch(`${API_BASE_URL}/admin/students`);
-      const studentsData = await studentsRes.json();
-      setStudents(studentsData);
+      let studentsData = [];
+      if (activeUser) {
+        studentsData = await fetchStudents();
+        setStudents(studentsData);
 
-      // Sync current student user with the refreshed database state
-      setCurrentUser(prev => {
-        if (prev && prev.role === 'student') {
-          const fresh = studentsData.find(s => s.id === (prev.id || prev.studentId));
-          if (fresh) {
-            return { ...prev, ...fresh, role: 'student' };
+        setCurrentUser(prev => {
+          if (prev && prev.role === 'student') {
+            const fresh = studentsData.find(s => s.id === (prev.id || prev.studentId));
+            if (fresh) {
+              if (fresh.completedModules) {
+                setCompletedModules(fresh.completedModules);
+                try {
+                  localStorage.setItem('codegate_v2_completed_modules', JSON.stringify(fresh.completedModules));
+                } catch (e) {}
+              }
+              return { ...prev, ...fresh, role: 'student' };
+            }
           }
+          return prev;
+        });
+      }
+
+      const loadRemaining = async () => {
+        const promises = [
+          activeUser ? fetchSyslogs() : Promise.resolve([]),
+          fetchColleges(),
+          fetchDepartments(),
+          fetchBatches(),
+          fetchSections(),
+          fetchSemesters(),
+          activeUser ? fetchModules() : Promise.resolve([]),
+        ];
+        const [logsData, collegesData, deptData, batchData, sectionData, semesterData, moduleData] = await Promise.all(promises);
+        
+        if (activeUser) {
+          setActivityLogs(logsData);
         }
-        return prev;
-      });
+        setColleges(collegesData);
+        setDepartments(deptData);
+        setBatches(batchData);
+        setSections(sectionData);
+        setSemesters(semesterData);
+        if (activeUser) {
+          setModules(processModuleData(moduleData));
+        }
+      };
 
-      const logsRes = await fetch(`${API_BASE_URL}/admin/syslogs`);
-      const logsData = await logsRes.json();
-      setActivityLogs(logsData);
-
-      const collegesRes = await fetch(`${API_BASE_URL}/admin/colleges`);
-      const collegesData = await collegesRes.json();
-      setColleges(collegesData);
-
-      const deptRes = await fetch(`${API_BASE_URL}/admin/departments`);
-      setDepartments(await deptRes.json());
-
-      const batchRes = await fetch(`${API_BASE_URL}/admin/batches`);
-      setBatches(await batchRes.json());
-
-      const secRes = await fetch(`${API_BASE_URL}/admin/sections`);
-      setSections(await secRes.json());
-
-      const semRes = await fetch(`${API_BASE_URL}/admin/semesters`);
-      setSemesters(await semRes.json());
-
-      const modRes = await fetch(`${API_BASE_URL}/admin/modules`);
-      setModules(await modRes.json());
+      if (deferNonCritical) {
+        setGlobalLoading(false);
+        loadRemaining().catch(error => console.error("Error loading deferred backend data:", error));
+      } else {
+        await loadRemaining();
+        setGlobalLoading(false);
+      }
     } catch (error) {
       console.error("Error loading backend data:", error);
     }
   };
 
-  // ── Check entry assessment completion status ──────────────
-  const checkEntryAssessmentStatus = async (studentId) => {
-    if (!studentId) return;
-    try {
-      const res  = await fetch(`${API_BASE_URL}/entry-assessment/status/${studentId}`);
-      const data = await res.json();
-      if (data.success) {
-        const completed = data.assessmentCompleted === true;
-        setEntryAssessmentCompleted(completed);
-        setCurrentUser(prev => {
-          if (!prev || (prev.studentId || prev.id) !== studentId) return prev;
-          const updated = { ...prev, assessmentCompleted: completed };
-          localStorage.setItem('currentUser', JSON.stringify(updated));
-          return updated;
+  const addModule = async (moduleObj) => {
+    if (isOnline) {
+      try {
+        const res = await fetch(`${API_BASE_URL}/trainer/modules`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(moduleObj)
         });
+        const data = await res.json();
+        if (data && data.success) {
+          await fetchBackendData();
+          return { success: true, data };
+        }
+      } catch (e) {
+        console.warn('Could not persist module to backend, saving locally.', e);
       }
+    }
+    try {
+      setModules(prev => Array.isArray(prev) ? [...prev, moduleObj] : [moduleObj]);
+      const existing = JSON.parse(localStorage.getItem('codegate_v2_modules') || '[]');
+      localStorage.setItem('codegate_v2_modules', JSON.stringify([...(Array.isArray(existing) ? existing : []), moduleObj]));
+      return { success: true, offline: true };
     } catch (e) {
-      console.error('Entry assessment status check failed:', e);
+      return { success: false, message: e.message };
     }
   };
 
-  // ── Submit entry assessment (called from StudentAssessment page) ──
-  const submitEntryAssessment = async (entryAssessmentId, answers) => {
-    if (!currentUser) return { success: false, message: 'Not logged in.' };
-    try {
-      const res = await fetch(`${API_BASE_URL}/entry-assessment/submit`, {
-        method:  'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body:    JSON.stringify({
-          studentId:         currentUser.studentId || currentUser.id,
-          entryAssessmentId,
-          answers
-        })
+  const addSubModule = async (moduleKey, subModuleObj) => {
+    setModules(prev => {
+      if (!Array.isArray(prev)) return prev;
+      return prev.map(m => {
+        const key = m.moduleId || m.id || m.moduleName || m.title;
+        if (key !== moduleKey) return m;
+        const copy = { ...m };
+        if (!copy.subModules) copy.subModules = [];
+        copy.subModules = [...copy.subModules, subModuleObj];
+        return copy;
       });
-      const data = await res.json();
-      if (data.success) {
-        setEntryAssessmentCompleted(true);
-        setCurrentUser(prev => {
-          if (!prev) return prev;
-          const updated = { ...prev, assessmentCompleted: true };
-          localStorage.setItem('currentUser', JSON.stringify(updated));
-          return updated;
-        });
-        // Refresh student data so points/profile are current
-        await fetchBackendData();
-      }
-      return data;
+    });
+    try {
+      const existing = JSON.parse(localStorage.getItem('codegate_v2_modules') || '[]');
+      const updated = Array.isArray(existing) ? existing.map(m => {
+        const key = m.moduleId || m.id || m.moduleName || m.title;
+        if (key !== moduleKey) return m;
+        const copy = { ...m };
+        if (!copy.subModules) copy.subModules = [];
+        copy.subModules = [...copy.subModules, subModuleObj];
+        return copy;
+      }) : existing;
+      localStorage.setItem('codegate_v2_modules', JSON.stringify(updated));
     } catch (e) {
-      console.error('Entry assessment submit error:', e);
-      return { success: false, message: 'Network error during submission.' };
+      // ignore
     }
+    if (isOnline) {
+      try {
+        await fetch(`${API_BASE_URL}/trainer/modules/${encodeURIComponent(moduleKey)}/submodules`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(subModuleObj)
+        });
+      } catch (e) { /* ignore */ }
+    }
+    return { success: true };
   };
+
+  const prevOnlineRef = useRef(false);
 
   useEffect(() => {
     checkStatus().then(online => {
+      prevOnlineRef.current = online;
       if (online) {
-        fetchBackendData().finally(() => setGlobalLoading(false));
+        fetchBackendData(true);
       } else {
         setGlobalLoading(false);
       }
     });
 
-    // Setup a health check polling interval
     const interval = setInterval(async () => {
       const online = await checkStatus();
-      if (online) {
-        fetchBackendData();
+      if (online && !prevOnlineRef.current) {
+        fetchBackendData(true);
       }
-    }, 15000);
+      prevOnlineRef.current = online;
+    }, 30000);
 
     return () => clearInterval(interval);
   }, []);
@@ -213,8 +258,6 @@ export const AssessmentProvider = ({ children }) => {
     const timeStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
 
     if (isOnline) {
-      // In online mode, the backend automatically generates logs for key actions
-      // But we can trigger a manual fetch to refresh logs
       await fetchBackendData();
     } else {
       setActivityLogs(prev => [
@@ -227,12 +270,7 @@ export const AssessmentProvider = ({ children }) => {
   const registerStudent = async (rollNo, name, email, department, password) => {
     if (isOnline) {
       try {
-        const res = await fetch(`${API_BASE_URL}/auth/register`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ rollNo, name, email, department, password })
-        });
-        const data = await res.json();
+        const data = await register({ rollNo, name, email, department, password });
         if (data.success) {
           await fetchBackendData();
           return { success: true, student: data.student };
@@ -240,10 +278,9 @@ export const AssessmentProvider = ({ children }) => {
           return { success: false, message: data.message };
         }
       } catch (error) {
-        return { success: false, message: "Network error during backend registration." };
+        return { success: false, message: error.message || "Network error during backend registration." };
       }
     } else {
-      // Offline fallback
       const targetIdx = students.findIndex(s => s.id.toUpperCase() === rollNo.toUpperCase());
       if (targetIdx === -1) {
         return { success: false, message: "Whitelist Denied: Roll Number is not pre-seeded in College whitelist." };
@@ -269,15 +306,10 @@ export const AssessmentProvider = ({ children }) => {
     }
   };
 
-  const registerDirectStudent = async (rollNo, name, email, college, department, password) => {
+  const registerDirectStudent = async (rollNo, name, email, college, department, password, hod = '', trainer = '') => {
     if (isOnline) {
       try {
-        const res = await fetch(`${API_BASE_URL}/auth/register-direct`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ rollNo, name, email, college, department, password })
-        });
-        const data = await res.json();
+        const data = await registerDirect({ rollNo, name, email, college, department, password, hod, trainer });
         if (data.success) {
           await fetchBackendData();
           return { success: true, student: data.student };
@@ -285,10 +317,9 @@ export const AssessmentProvider = ({ children }) => {
           return { success: false, message: data.message };
         }
       } catch (error) {
-        return { success: false, message: "Network error during direct registration." };
+        return { success: false, message: error.message || "Network error during direct registration." };
       }
     } else {
-      // Offline fallback
       const exists = students.some(s => s.id.toUpperCase() === rollNo.toUpperCase());
       if (exists) {
         return { success: false, message: "Student Roll/Register Number is already registered." };
@@ -300,6 +331,8 @@ export const AssessmentProvider = ({ children }) => {
         email: email.toLowerCase(),
         department: department || "Computer Science & Engineering",
         college: college || "ABC Engineering College",
+        hod: hod || 'Unassigned',
+        trainer: trainer || 'Unassigned',
         registered: false,
         status: 'pending',
         password,
@@ -319,7 +352,7 @@ export const AssessmentProvider = ({ children }) => {
 
       const updatedStudents = [...students, newStudent];
       setStudents(updatedStudents);
-      addActivityLog(name, "student", "REGISTRATION", `Directly registered student ID: ${rollNo} under College: ${college}`);
+      addActivityLog(name, "student", "REGISTRATION", `Directly registered student ID: ${rollNo} under College: ${college} (HOD: ${hod || 'none'})`);
       return { success: true, student: newStudent };
     }
   };
@@ -328,14 +361,8 @@ export const AssessmentProvider = ({ children }) => {
     if (isOnline) {
       try {
         const backendRole = role === 'assessment' ? 'student' : (role === 'staff' ? 'trainer' : role);
-        const res = await fetch(`${API_BASE_URL}/auth/login`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ email, password, role: backendRole })
-        });
-        const data = await res.json();
+        const data = await login({ email, password, role: backendRole });
         if (data.success) {
-          // Adjust role string for frontend compatibility
           let sessionRole = data.user.role;
           if (sessionRole === 'trainer') sessionRole = 'staff';
           if (role === 'assessment') sessionRole = 'assessment';
@@ -344,15 +371,17 @@ export const AssessmentProvider = ({ children }) => {
             ...data.user,
             role: sessionRole
           };
-          const completed = data.user.assessmentCompleted === true;
-          setEntryAssessmentCompleted(completed);
           setCurrentUser(sessionUser);
           localStorage.setItem('currentUser', JSON.stringify(sessionUser));
-          // Check entry assessment status right after student login
-          if (sessionRole === 'student' || sessionRole === 'assessment') {
-            await checkEntryAssessmentStatus(data.user.studentId || data.user.id);
+          if (data.user.completedModules) {
+            setCompletedModules(data.user.completedModules);
+            try {
+              localStorage.setItem('codegate_v2_completed_modules', JSON.stringify(data.user.completedModules));
+            } catch (e) {
+              // ignore
+            }
           }
-          await fetchBackendData();
+          await fetchBackendData(false, sessionUser);
           return { success: true, user: sessionUser, rewardAdded: data.rewardAdded };
         } else {
           return { success: false, message: data.message };
@@ -369,11 +398,7 @@ export const AssessmentProvider = ({ children }) => {
     if (currentUser) {
       if (isOnline) {
         try {
-          await fetch(`${API_BASE_URL}/auth/logout`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ userId: currentUser.userId || (currentUser.role === 'student' ? currentUser.studentId : currentUser.id) })
-          });
+          await logout({ userId: currentUser.userId || (currentUser.role === 'student' ? currentUser.studentId : currentUser.id) });
         } catch (e) {
           console.error('Logout error', e);
         }
@@ -382,8 +407,6 @@ export const AssessmentProvider = ({ children }) => {
     }
     setCurrentUser(null);
     localStorage.removeItem('currentUser');
-    localStorage.removeItem('entryAssessmentCompleted');
-    setEntryAssessmentCompleted(false);
   };
 
   const updateQuizScore = async (score) => {
@@ -402,7 +425,6 @@ export const AssessmentProvider = ({ children }) => {
         });
         const data = await res.json();
         if (data.success) {
-          // Update currentUser points & level
           setCurrentUser(prev => ({
             ...prev,
             points: data.points,
@@ -417,7 +439,6 @@ export const AssessmentProvider = ({ children }) => {
         console.error("Quiz submission error:", error);
       }
     } else {
-      // Offline fallback
       const updatedStudents = students.map(s => {
         if (s.id === currentUser.id) {
           const addedPoints = Math.round(score * 0.5);
@@ -486,7 +507,6 @@ export const AssessmentProvider = ({ children }) => {
         console.error("Coding submission error:", error);
       }
     } else {
-      // Offline fallback
       const updatedStudents = students.map(s => {
         if (s.id === currentUser.id) {
           const addedPoints = Math.round(score * 1.5);
@@ -535,7 +555,6 @@ export const AssessmentProvider = ({ children }) => {
         console.error("Infraction log error:", error);
       }
     } else {
-      // Offline fallback
       if (currentUser.role === 'student') {
         const updatedStudents = students.map(s => {
           if (s.id === currentUser.id) {
@@ -562,12 +581,35 @@ export const AssessmentProvider = ({ children }) => {
     setSecurityOverlay(null);
   };
 
-  // Save assessment results (Aptitude/CodingMCQ) and track completion per module
+  const ASSESSMENT_ID_MAP = {
+    aptitude: 'ASM_APT',
+    coding_mcq: 'ASM_CODING',
+    'database-sql': 'ASM_CODING',
+    'computer-fundamentals': 'ASM_CODING',
+  };
+
+  const ASSESSMENT_LABELS = {
+    aptitude: 'Aptitude',
+    coding_mcq: 'Coding MCQ',
+    'database-sql': 'Database & SQL',
+    'computer-fundamentals': 'Computer Fundamentals',
+  };
+
   const saveAssessmentResult = async (type, moduleId, score) => {
     if (!currentUser || currentUser.role !== 'student') return;
 
-    const scoreKey = type === 'aptitude' ? 'quizScore' : 'codingScore';
-    const completedKey = type === 'aptitude' ? 'completedQuiz' : 'completedCoding';
+    const scoreKey = `${type}Score`;
+    const completedKey = `completed${type.split('-').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join('')}`;
+    const label = ASSESSMENT_LABELS[type] || type;
+
+    const modKey = `${type}_${moduleId}`;
+    const updatedModules = { ...completedModules, [modKey]: { completed: true, score, date: new Date().toISOString() } };
+    setCompletedModules(updatedModules);
+    try {
+      localStorage.setItem('codegate_v2_completed_modules', JSON.stringify(updatedModules));
+    } catch (e) {
+      // ignore
+    }
 
     if (isOnline) {
       try {
@@ -576,7 +618,7 @@ export const AssessmentProvider = ({ children }) => {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             studentId: currentUser.id,
-            assessmentId: type === 'aptitude' ? 'ASM_APT' : 'ASM_CODING',
+            assessmentId: ASSESSMENT_ID_MAP[type] || 'ASM_CODING',
             score: score
           })
         });
@@ -586,6 +628,7 @@ export const AssessmentProvider = ({ children }) => {
             ...prev,
             points: data.points || prev.points,
             level: data.level || prev.level,
+            [scoreKey]: (prev[scoreKey] || 0) + score,
             quizScore: type === 'aptitude' ? (prev.quizScore || 0) + score : prev.quizScore,
             codingScore: type === 'coding_mcq' ? (prev.codingScore || 0) + score : prev.codingScore
           }));
@@ -595,19 +638,28 @@ export const AssessmentProvider = ({ children }) => {
             origin: { y: 0.6 }
           });
           playSuccessSound();
-          await fetchBackendData();
         }
+
+        await saveCompletedModule({
+          studentId: currentUser.id,
+          type,
+          moduleId,
+          score
+        });
+
+        await fetchBackendData();
       } catch (error) {
         console.error("Assessment submission error:", error);
       }
     } else {
-      // Offline fallback
       const addedPoints = Math.round(score * 0.5);
       const updatedStudents = students.map(s => {
         if (s.id === currentUser.id) {
           const newScore = type === 'aptitude'
             ? (s.quizScore || 0) + score
-            : (s.codingScore || 0) + score;
+            : type === 'coding_mcq'
+              ? (s.codingScore || 0) + score
+              : (s[scoreKey] || 0) + score;
           const finalPoints = s.points + addedPoints;
           return {
             ...s,
@@ -624,12 +676,7 @@ export const AssessmentProvider = ({ children }) => {
       const updatedUser = updatedStudents.find(s => s.id === currentUser.id);
       setCurrentUser({ ...updatedUser, role: 'student' });
 
-      // Track module completion
-      const modKey = `${type}_${moduleId}`;
-      const updatedModules = { ...completedModules, [modKey]: { completed: true, score, date: new Date().toISOString() } };
-      setCompletedModules(updatedModules);
-
-      addActivityLog(currentUser.name, "student", `${type.toUpperCase()}_SUBMIT`, `${type === 'aptitude' ? 'Aptitude' : 'Coding MCQ'} completed. Module: ${moduleId}, Score: ${score}%`);
+      addActivityLog(currentUser.name, "student", `${type.toUpperCase().replace(/-/g, '_')}_SUBMIT`, `${label} completed. Module: ${moduleId}, Score: ${score}%`);
     }
   };
 
@@ -644,14 +691,13 @@ export const AssessmentProvider = ({ children }) => {
         const data = await res.json();
         if (data.success) {
           setCurrentUser(null);
-          await fetchBackendData();
+          await fetchBackendData(false, null);
           alert("Database successfully reset to default whitelist states.");
         }
       } catch (error) {
         alert("Failed to reset database on MongoDB server.");
       }
     } else {
-      // Offline fallback
       localStorage.removeItem('codegate_v2_students');
       localStorage.removeItem('codegate_v2_user');
       localStorage.removeItem('codegate_v2_activity_logs');
@@ -702,6 +748,16 @@ export const AssessmentProvider = ({ children }) => {
       setActivityLogs([
         { time: "16:54:00", user: "System Monitor", role: "system", action: "RESET_COMPLETE", details: "Database parameters flushed back to default whitelist streaking." }
       ]);
+      setAnalytics({
+        totalStudents: 9,
+        totalTrainers: 4,
+        totalHods: 2,
+        totalAssessments: 12,
+        totalColleges: 4,
+        totalDepartments: 5,
+        totalModules: 8,
+        completedAssessments: 45,
+      });
     }
   };
 
@@ -730,35 +786,6 @@ export const AssessmentProvider = ({ children }) => {
         return s;
       }));
       addActivityLog("Admin Controller", "admin", "APPROVE_STUDENT", `Approved and activated student: ${studentId}`);
-      return { success: true };
-    }
-  };
-
-  const updateStudentStatus = async (studentId, status) => {
-    if (isOnline) {
-      try {
-        const res = await fetch(`${API_BASE_URL}/admin/students/${studentId}/status`, {
-          method: 'PATCH',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ status })
-        });
-        const data = await res.json();
-        if (data.success) {
-          await fetchBackendData();
-          return { success: true };
-        }
-        return { success: false, message: data.message };
-      } catch (e) {
-        return { success: false, message: "Network error during status update." };
-      }
-    } else {
-      setStudents(prev => prev.map(s => {
-        if (s.id.toUpperCase() === studentId.toUpperCase()) {
-          return { ...s, status, registered: status === 'active' && !!s.password };
-        }
-        return s;
-      }));
-      addActivityLog("Admin Controller", "admin", "UPDATE_STUDENT_STATUS", `Changed student ${studentId} status to ${status}`);
       return { success: true };
     }
   };
@@ -828,55 +855,50 @@ export const AssessmentProvider = ({ children }) => {
     }
   };
 
+  const value = {
+    students,
+    colleges,
+    setColleges,
+    currentDay,
+    setCurrentDay,
+    departments: departments.length > 0 ? departments : DEPARTMENTS.map(d => ({ departmentName: d, departmentId: d })),
+    setDepartments,
+    batches,
+    setBatches,
+    sections,
+    setSections,
+    semesters,
+    setSemesters,
+    modules,
+    setModules,
+    analytics,
+    setAnalytics,
+    activityLogs,
+    securityOverlay,
+    registerStudent,
+    registerDirectStudent,
+    loginStudent,
+    logoutStudent,
+    updateQuizScore,
+    updateCodingScore,
+    addInfraction,
+    clearSecurityOverlay,
+    resetAllData,
+    calculateLevel,
+    addActivityLog,
+    approveStudent,
+    deleteStudent,
+    deleteStaff,
+    deleteCollege,
+    refreshData: fetchBackendData,
+    completedModules,
+    saveAssessmentResult,
+    isModuleCompleted,
+  };
+
   return (
-    <AssessmentContext.Provider value={{
-      entryAssessmentCompleted,
-      setEntryAssessmentCompleted,
-      checkEntryAssessmentStatus,
-      submitEntryAssessment,
-      globalLoading,
-      setGlobalLoading,
-      students,
-      colleges,
-      setColleges,
-      currentUser,
-      currentDay,
-      setCurrentDay,
-      departments: departments.length > 0 ? departments : DEPARTMENTS.map(d => ({ departmentName: d, departmentId: d })),
-      setDepartments,
-      batches,
-      setBatches,
-      sections,
-      setSections,
-      semesters,
-      setSemesters,
-      modules,
-      setModules,
-      activityLogs,
-      securityOverlay,
-      isOnline,
-      registerStudent,
-      registerDirectStudent,
-      loginStudent,
-      logoutStudent,
-      updateQuizScore,
-      updateCodingScore,
-      addInfraction,
-      clearSecurityOverlay,
-      resetAllData,
-      calculateLevel,
-      addActivityLog,
-      approveStudent,
-      updateStudentStatus,
-      deleteStudent,
-      deleteStaff,
-      deleteCollege,
-      refreshData: fetchBackendData,
-      completedModules,
-      saveAssessmentResult,
-      isModuleCompleted
-    }}>
+    <DataContext.Provider value={value}>
       {children}
-    </AssessmentContext.Provider>
+    </DataContext.Provider>
   );
 };

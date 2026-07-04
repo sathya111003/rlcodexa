@@ -21,12 +21,28 @@ const StudentProfile = sequelize.define('StudentProfile', {
   collegeId:            { type: DataTypes.STRING(20),  defaultValue: '' },
   batchId:              { type: DataTypes.STRING(50),  defaultValue: '' },
   sectionId:            { type: DataTypes.STRING(50),  defaultValue: '' },
+  hodId:                { type: DataTypes.STRING(20),  defaultValue: '' },
+  trainerId:            { type: DataTypes.STRING(20),  defaultValue: '' },
   profileImage:         { type: DataTypes.TEXT,        defaultValue: '' },
   level:                { type: DataTypes.STRING(30),  defaultValue: 'Beginner' },
   points:               { type: DataTypes.INTEGER,     defaultValue: 0 },
-  completedAssessments:  { type: DataTypes.INTEGER,  defaultValue: 0 },
-  assessmentCompleted:   { type: DataTypes.BOOLEAN,  defaultValue: false }, // Entry-gate assessment flag
-  createdAt:             { type: DataTypes.DATE,     defaultValue: DataTypes.NOW }
+  completedAssessments: { type: DataTypes.INTEGER,     defaultValue: 0 },
+  completedModules: {
+    type: DataTypes.TEXT,
+    defaultValue: '{}',
+    get() {
+      try {
+        const val = this.getDataValue('completedModules');
+        return val ? JSON.parse(val) : {};
+      } catch {
+        return {};
+      }
+    },
+    set(val) {
+      this.setDataValue('completedModules', JSON.stringify(val || {}));
+    }
+  },
+  createdAt:            { type: DataTypes.DATE,        defaultValue: DataTypes.NOW }
 }, { tableName: 'student_profiles', timestamps: false });
 
 // ── Trainer Profile ───────────────────────────────────────────
