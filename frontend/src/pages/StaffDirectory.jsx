@@ -1,5 +1,5 @@
 import React from 'react';
-import { CheckCircle2, Unlock, Lock, Search, Building2, BookOpen } from 'lucide-react';
+import { CheckCircle2, Unlock, Lock, Search, BookOpen } from 'lucide-react';
 import useStaffDirectory from './useStaffDirectory';
 
 const MODULES = [

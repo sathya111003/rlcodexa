@@ -15,7 +15,7 @@ const Evaluation = lazy(() => import('./pages/Evaluation'));
 const Certificate = lazy(() => import('./pages/Certificate'));
 const Leaderboard = lazy(() => import('./pages/Leaderboard'));
 const StaffPortal = lazy(() => import('./pages/StaffPortal'));
-const HodPortal = lazy(() => import('./pages/HodPortal'));
+const HodDashboard = lazy(() => import('./pages/HodDashboard'));
 const AdminPortal = lazy(() => import('./pages/AdminPortal'));
 const AdminAddManage = lazy(() => import('./pages/AdminAddManage'));
 const QuizHub = lazy(() => import('./pages/QuizHub'));
@@ -77,10 +77,8 @@ const MainAppContent = () => {
         return <StaffPortal />;
       
       // HOD Pages
-      case 'hod-analytics':
-        return <HodPortal mode="analytics" />;
-      case 'hod-infractions':
-        return <HodPortal mode="infractions" />;
+      case 'hod-dashboard':
+        return <HodDashboard />;
       
       // Admin Pages
       case 'admin-add':

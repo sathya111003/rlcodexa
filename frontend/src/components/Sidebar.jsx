@@ -45,9 +45,7 @@ const Sidebar = ({ currentPage, setCurrentPage }) => {
     { id: 'staff', label: 'Staff Portal', icon: ClipboardList },
   ];
   const hodItems = [
-    { id: 'dashboard', label: 'HOD Overview', icon: LayoutDashboard },
-    { id: 'hod-analytics', label: 'Dept Performance', icon: Compass },
-    { id: 'hod-infractions', label: 'Security Flags', icon: ShieldCheck },
+    { id: 'hod-dashboard', label: 'HOD Dashboard', icon: LayoutDashboard },
   ];
   const adminItems = [
     { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
