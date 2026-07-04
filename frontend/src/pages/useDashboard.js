@@ -3,7 +3,7 @@ import { AuthContext, DataContext } from '../context';
 
 export const useDashboard = () => {
   const { currentUser } = useContext(AuthContext);
-  const { currentDay, setCurrentDay, students, activityLogs, resetAllData } = useContext(DataContext);
+  const { currentDay, setCurrentDay, students, activityLogs, resetAllData, analytics, colleges } = useContext(DataContext);
 
   const metrics = useMemo(() => {
     if (!currentUser) return null;
@@ -33,8 +33,21 @@ export const useDashboard = () => {
       'AI Architect': registeredStudents.filter(s => s.level === 'AI Architect').length,
     };
 
-    return { totalScore, performancePct, registeredStudents, registeredCount, completedBothCount, avgQuiz, avgCoding, totalInfractions, levelsCount };
-  }, [currentUser, students]);
+    const totalColleges = analytics?.totalColleges ?? colleges?.length ?? 0;
+    const totalStaff = (analytics?.totalTrainers ?? 0) + (analytics?.totalHods ?? 0);
+    const totalStudents = analytics?.totalStudents ?? registeredCount;
+
+    return {
+      totalScore, performancePct, registeredStudents, registeredCount, completedBothCount,
+      avgQuiz, avgCoding, totalInfractions, levelsCount,
+      totalColleges, totalStaff, totalStudents,
+      totalDepartments: analytics?.totalDepartments ?? 0,
+      totalModules: analytics?.totalModules ?? 0,
+      totalAssessments: analytics?.totalAssessments ?? 0,
+      totalHods: analytics?.totalHods ?? 0,
+      totalTrainers: analytics?.totalTrainers ?? 0,
+    };
+  }, [currentUser, students, analytics, colleges]);
 
   const getLevelColor = (level) => {
     switch (level) {

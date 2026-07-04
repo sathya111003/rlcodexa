@@ -7,6 +7,7 @@ import {
   fetchBatches,
   fetchSections,
   fetchSemesters,
+  fetchAnalytics,
 } from '../shared/services/adminService';
 import { fetchModules } from '../shared/services/moduleService';
 import { saveCompletedModule } from '../shared/services/quizService';
@@ -20,6 +21,7 @@ export {
   fetchBatches,
   fetchSections,
   fetchSemesters,
+  fetchAnalytics,
   fetchModules,
   register,
   registerDirect,

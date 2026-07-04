@@ -11,6 +11,7 @@ import {
   fetchSections,
   fetchSemesters,
   fetchModules,
+  fetchAnalytics,
   register,
   registerDirect,
   login,
@@ -70,6 +71,7 @@ export const DataProvider = ({ children }) => {
   const [sections, setSections] = useState([]);
   const [semesters, setSemesters] = useState([]);
   const [modules, setModules] = useState([]);
+  const [analytics, setAnalytics] = useState(null);
   const [completedModules, setCompletedModules] = useState(() => {
     try {
       const saved = localStorage.getItem('codegate_v2_completed_modules');
@@ -117,7 +119,7 @@ export const DataProvider = ({ children }) => {
         return prev;
       });
 
-      const [logsData, collegesData, deptData, batchData, sectionData, semesterData, moduleData] = await Promise.all([
+      const [logsData, collegesData, deptData, batchData, sectionData, semesterData, moduleData, analyticsData] = await Promise.all([
         fetchSyslogs(),
         fetchColleges(),
         fetchDepartments(),
@@ -125,6 +127,7 @@ export const DataProvider = ({ children }) => {
         fetchSections(),
         fetchSemesters(),
         fetchModules(),
+        fetchAnalytics(),
       ]);
 
       setActivityLogs(logsData);
@@ -134,6 +137,7 @@ export const DataProvider = ({ children }) => {
       setSections(sectionData);
       setSemesters(semesterData);
       setModules(processModuleData(moduleData));
+      setAnalytics(analyticsData);
     } catch (error) {
       console.error("Error loading backend data:", error);
     }
@@ -727,6 +731,16 @@ export const DataProvider = ({ children }) => {
       setActivityLogs([
         { time: "16:54:00", user: "System Monitor", role: "system", action: "RESET_COMPLETE", details: "Database parameters flushed back to default whitelist streaking." }
       ]);
+      setAnalytics({
+        totalStudents: 9,
+        totalTrainers: 4,
+        totalHods: 2,
+        totalAssessments: 12,
+        totalColleges: 4,
+        totalDepartments: 5,
+        totalModules: 8,
+        completedAssessments: 45,
+      });
     }
   };
 
@@ -840,6 +854,8 @@ export const DataProvider = ({ children }) => {
     setSemesters,
     modules,
     setModules,
+    analytics,
+    setAnalytics,
     activityLogs,
     securityOverlay,
     registerStudent,

@@ -1,5 +1,5 @@
 import React, { memo } from 'react';
-import { Database, Terminal, RefreshCw, Users, GraduationCap, ShieldAlert, Building2, ClipboardList } from 'lucide-react';
+import { Database, Terminal, RefreshCw, Users, GraduationCap, ShieldAlert, Building2, ClipboardList, BookOpen, Shield } from 'lucide-react';
 import * as S from './DashboardStyle';
 
 const DashboardAdmin = memo(({ metrics, activityLogs, resetAllData, setCurrentPage }) => {
@@ -8,10 +8,14 @@ const DashboardAdmin = memo(({ metrics, activityLogs, resetAllData, setCurrentPa
   };
 
   const statCards = [
-    { label: 'Total Colleges', value: metrics.totalColleges ?? 1, icon: Building2, color: 'var(--primary-blue)' },
-    { label: 'Active Students', value: metrics.registeredCount, icon: Users, color: '#10b981' },
-    { label: 'Staff Accounts', value: metrics.totalStaff ?? 4, icon: GraduationCap, color: '#f59e0b' },
-    { label: 'Security Alerts', value: metrics.totalInfractions, icon: ShieldAlert, color: metrics.totalInfractions > 0 ? '#ef4444' : '#10b981' },
+    { label: 'Total Colleges', value: metrics.totalColleges ?? 0, icon: Building2, color: 'var(--primary-blue)' },
+    { label: 'Active Students', value: metrics.totalStudents ?? metrics.registeredCount ?? 0, icon: Users, color: '#10b981' },
+    { label: 'Staff Accounts', value: metrics.totalStaff ?? 0, icon: GraduationCap, color: '#f59e0b' },
+    { label: 'Security Alerts', value: metrics.totalInfractions ?? 0, icon: ShieldAlert, color: (metrics.totalInfractions ?? 0) > 0 ? '#ef4444' : '#10b981' },
+    { label: 'Departments', value: metrics.totalDepartments ?? 0, icon: Building2, color: '#8b5cf6' },
+    { label: 'Modules', value: metrics.totalModules ?? 0, icon: BookOpen, color: '#06b6d4' },
+    { label: 'HODs', value: metrics.totalHods ?? 0, icon: Shield, color: '#f59e0b' },
+    { label: 'Assessments', value: metrics.totalAssessments ?? 0, icon: ClipboardList, color: '#10b981' },
   ];
 
   const quickActions = [
