@@ -1,10 +1,12 @@
 import { useContext, useState } from 'react';
 import { AuthContext, DataContext } from '../context';
 import * as staffService from '../shared/services/staffService';
+import { useNotification } from '../context/NotificationContext';
 
 const useStaffModules = ({ addModule }) => {
   const { currentUser, isOnline } = useContext(AuthContext);
   const { modules, setModules } = useContext(DataContext);
+  const { showToast } = useNotification();
 
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
@@ -18,7 +20,7 @@ const useStaffModules = ({ addModule }) => {
 
   const handleCreate = async (e) => {
     e.preventDefault();
-    if (!name.trim()) return alert('Enter a module name.');
+    if (!name.trim()) return showToast('Enter a module name.', 'error');
     const newMod = {
       moduleName: name.trim(),
       description: description.trim(),
@@ -30,19 +32,19 @@ const useStaffModules = ({ addModule }) => {
       if (isOnline) {
         const res = await staffService.createModule(newMod);
         if (res.success) {
-          alert('Module created!');
+          showToast('Module created successfully!', 'success');
           setName('');
           setDescription('');
         }
       } else {
         await addModule({ ...newMod, moduleId: `MOD${Date.now().toString().slice(-5)}` });
-        alert('Module created locally.');
+        showToast('Module created locally (offline).', 'info');
         setName('');
         setDescription('');
       }
     } catch (e) {
       console.error(e);
-      alert('Error creating module.');
+      showToast('Error creating module.', 'error');
     }
   };
 
@@ -55,8 +57,10 @@ const useStaffModules = ({ addModule }) => {
       setModules(prev => prev.map(m =>
         m.moduleId === moduleId || m.id === moduleId ? { ...m, status: 'inactive' } : m
       ));
+      showToast('Module deactivated.', 'success');
     } catch (e) {
       console.error(e);
+      showToast('Error deactivating module.', 'error');
     }
   };
 
@@ -67,7 +71,7 @@ const useStaffModules = ({ addModule }) => {
   };
 
   const handleEdit = async () => {
-    if (!editName.trim()) return alert('Name cannot be empty.');
+    if (!editName.trim()) return showToast('Name cannot be empty.', 'error');
     try {
       if (isOnline) {
         await staffService.updateModule(editingId, { moduleName: editName, description: editDesc });
@@ -78,23 +82,30 @@ const useStaffModules = ({ addModule }) => {
           : m
       ));
       setEditingId(null);
+      showToast('Module updated successfully!', 'success');
     } catch (e) {
       console.error(e);
+      showToast('Error updating module.', 'error');
     }
   };
 
   const handleAssign = async () => {
-    if (!assignModuleId) return alert('Select a module.');
+    if (!assignModuleId) return showToast('Select a module.', 'error');
     const data = { moduleId: assignModuleId, batchId: assignBatchId || undefined, assignedBy: currentUser?.name || 'Staff' };
     try {
       if (isOnline) {
         const res = await staffService.assignModule(data);
-        setAssignStatus(res.message || `Assigned to ${res.assignedCount} students.`);
+        const msg = res.message || `Assigned to ${res.assignedCount} students.`;
+        setAssignStatus(msg);
+        showToast(msg, 'success');
       } else {
         setAssignStatus('Offline: module assignment saved locally.');
+        showToast('Offline: module assignment saved locally.', 'info');
       }
     } catch {
-      setAssignStatus('Error assigning module.');
+      const msg = 'Error assigning module.';
+      setAssignStatus(msg);
+      showToast(msg, 'error');
     }
   };
 

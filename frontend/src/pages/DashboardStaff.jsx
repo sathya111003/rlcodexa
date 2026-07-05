@@ -12,6 +12,7 @@ const DashboardStaff = memo(({ currentUser, metrics, setCurrentPage }) => (
       <div className="glass-panel stat-card"><div className="stat-label">Registered Whitelist Students</div><div className="stat-value">{metrics.registeredCount} / 50</div></div>
       <div className="glass-panel stat-card"><div className="stat-label">Average Quiz Grade</div><div className="stat-value" style={{ color: 'var(--primary-blue)' }}>{metrics.avgQuiz}%</div></div>
       <div className="glass-panel stat-card"><div className="stat-label">Average Coding Grade</div><div className="stat-value" style={{ color: 'var(--secondary-cyan)' }}>{metrics.avgCoding}%</div></div>
+      <div className="glass-panel stat-card"><div className="stat-label">Active Modules</div><div className="stat-value" style={{ color: '#10b981' }}>{metrics.totalModules ?? 0}</div></div>
     </div>
     <div style={S.actionSection}>
       <div className="glass-panel" style={S.actionPanel}>

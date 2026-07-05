@@ -145,14 +145,6 @@ const Login = ({ setCurrentPage }) => {
             </button>
           </form>
 
-          <p style={styles.footer}>
-            Don't have an account?{' '}
-            <button onClick={() => setCurrentPage('register')} style={styles.linkBtn}
-              onMouseOver={(e) => e.target.style.color = roleColor}
-              onMouseOut={(e) => e.target.style.color = '#fff'}>
-              Create Account
-            </button>
-          </p>
         </div>
       </div>
     </div>
