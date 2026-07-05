@@ -132,8 +132,9 @@ export const DataProvider = ({ children }) => {
           fetchSections(),
           fetchSemesters(),
           activeUser ? fetchModules() : Promise.resolve([]),
+          fetchAnalytics(),
         ];
-        const [logsData, collegesData, deptData, batchData, sectionData, semesterData, moduleData] = await Promise.all(promises);
+        const [logsData, collegesData, deptData, batchData, sectionData, semesterData, moduleData, analyticsData] = await Promise.all(promises);
         
         if (activeUser) {
           setActivityLogs(logsData);
@@ -146,6 +147,7 @@ export const DataProvider = ({ children }) => {
         if (activeUser) {
           setModules(processModuleData(moduleData));
         }
+        setAnalytics(analyticsData);
       };
 
       if (deferNonCritical) {
