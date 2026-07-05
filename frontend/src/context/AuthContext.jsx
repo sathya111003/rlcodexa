@@ -5,7 +5,6 @@ export const AuthContext = createContext();
 
 export const AuthProvider = ({ children }) => {
   const [isOnline, setIsOnline] = useState(false);
-  const [globalLoading, setGlobalLoading] = useState(true);
   const [currentUser, setCurrentUser] = useState(() => {
     const savedUser = localStorage.getItem('currentUser');
     if (savedUser) {
@@ -35,8 +34,6 @@ export const AuthProvider = ({ children }) => {
     setCurrentUser,
     isOnline,
     setIsOnline,
-    globalLoading,
-    setGlobalLoading,
     checkStatus,
   };
 

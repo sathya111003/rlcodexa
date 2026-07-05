@@ -57,7 +57,7 @@ const playSuccessSound = () => {
 };
 
 export const DataProvider = ({ children }) => {
-  const { isOnline, setIsOnline, currentUser, setCurrentUser, checkStatus, setGlobalLoading } = useContext(AuthContext);
+  const { isOnline, setIsOnline, currentUser, setCurrentUser, checkStatus } = useContext(AuthContext);
 
   const [currentDay, setCurrentDay] = useState('Monday-Friday');
   const [securityOverlay, setSecurityOverlay] = useState(null);
@@ -149,11 +149,9 @@ export const DataProvider = ({ children }) => {
       };
 
       if (deferNonCritical) {
-        setGlobalLoading(false);
         loadRemaining().catch(error => console.error("Error loading deferred backend data:", error));
       } else {
         await loadRemaining();
-        setGlobalLoading(false);
       }
     } catch (error) {
       console.error("Error loading backend data:", error);
@@ -230,8 +228,6 @@ export const DataProvider = ({ children }) => {
       prevOnlineRef.current = online;
       if (online) {
         fetchBackendData(true);
-      } else {
-        setGlobalLoading(false);
       }
     });
 

@@ -1,6 +1,5 @@
 import React, { useState, useContext, useEffect, Suspense, lazy } from 'react';
 import { AuthContext, AppProvider } from './context';
-import { GlobalLoader } from './shared/components';
 import ErrorBoundary from './components/ErrorBoundary';
 import CyberGrid from './components/CyberGrid';
 import Sidebar from './components/Sidebar';
@@ -25,7 +24,7 @@ const DatabaseSQL = lazy(() => import('./pages/DatabaseSQL'));
 const ComputerFundamentals = lazy(() => import('./pages/ComputerFundamentals'));
 
 const MainAppContent = () => {
-  const { currentUser, globalLoading } = useContext(AuthContext);
+  const { currentUser } = useContext(AuthContext);
   const [currentPage, setCurrentPage] = useState('login');
 
   // Handle routing redirects on authentication state change
@@ -92,7 +91,7 @@ const MainAppContent = () => {
   };
 
   const renderWithSuspense = (content) => (
-    <Suspense fallback={<GlobalLoader visible={true} />}>
+    <Suspense fallback={<div style={{ padding: '40px', textAlign: 'center', color: 'var(--text-muted)' }}>Loading...</div>}>
       {content}
     </Suspense>
   );
@@ -101,7 +100,6 @@ const MainAppContent = () => {
   if (!currentUser) {
     return (
       <div style={{ minHeight: '100vh', position: 'relative' }}>
-        <GlobalLoader visible={globalLoading} />
         <CyberGrid />
         {renderWithSuspense(renderContent())}
       </div>
@@ -111,7 +109,6 @@ const MainAppContent = () => {
   // Logged in layouts (sidebar + content workspace)
   return (
     <div className="app-layout" style={{ position: 'relative' }}>
-      <GlobalLoader visible={globalLoading} />
       <CyberGrid />
       <Sidebar currentPage={currentPage} setCurrentPage={setCurrentPage} />
       <main className="main-content">

@@ -19,5 +19,5 @@ export const ROLE_BADGE_COLORS = {
   [ROLES.STAFF]: '#10b981',
   [ROLES.TRAINER]: '#10b981',
   [ROLES.HOD]: '#f59e0b',
-  [ROLES.ADMIN]: '#ef4444',
+  [ROLES.ADMIN]: '#818cf8',
 };

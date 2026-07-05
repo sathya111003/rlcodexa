@@ -55,7 +55,7 @@ const Sidebar = ({ currentPage, setCurrentPage }) => {
 
   const getRoleBadgeColor = () => {
     switch (currentUser.role) {
-      case 'admin': return 'rgba(239, 68, 68, 0.15)';
+      case 'admin': return 'rgba(129, 140, 248, 0.15)';
       case 'staff': return 'rgba(245, 158, 11, 0.15)';
       case 'hod': return 'rgba(16, 185, 129, 0.15)';
       default: return 'rgba(0, 191, 255, 0.1)';
@@ -63,7 +63,7 @@ const Sidebar = ({ currentPage, setCurrentPage }) => {
   };
   const getRoleTextColor = () => {
     switch (currentUser.role) {
-      case 'admin': return '#ef4444';
+      case 'admin': return '#818cf8';
       case 'staff': return '#f59e0b';
       case 'hod': return '#10b981';
       default: return 'var(--primary-blue)';

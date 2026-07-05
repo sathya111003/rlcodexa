@@ -1,4 +1,3 @@
-export { default as GlobalLoader } from './GlobalLoader';
 export { default as GlassPanel } from './GlassPanel';
 export { default as CyberButton } from './CyberButton';
 export { default as PageHeader } from './PageHeader';
