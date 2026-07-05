@@ -30,6 +30,12 @@ const useHodDashboard = () => {
     };
   }, [currentUser, selectedDept]);
 
+  const filteredDepartments = useMemo(() => {
+    const hodCollegeId = currentUser?.collegeId || '';
+    if (!hodCollegeId || !Array.isArray(departments)) return departments;
+    return departments.filter(d => d.collegeId === hodCollegeId);
+  }, [departments, currentUser?.collegeId]);
+
   const getScoreColor = (score) => {
     if (score >= 80) return '#10b981';
     if (score >= 50) return '#f59e0b';
@@ -127,7 +133,7 @@ const useHodDashboard = () => {
     activeTab, setActiveTab,
     selectedDept, setSelectedDept,
     reportData, staffList, infractions,
-    hodProfile, departments, loading,
+    hodProfile, departments: filteredDepartments, loading,
     levelsCount, getScoreColor, getLevelColor,
     TABS,
   };

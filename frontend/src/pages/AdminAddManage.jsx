@@ -147,6 +147,17 @@ const AdminAddManage = () => {
               {h.editingDept && <CancelBtn onClick={h.cancelEditDept} />}
             </div>
           </form>
+          <div style={{ ...S.filterRow, justifyContent: 'flex-start', gap: '12px', marginBottom: '12px' }}>
+            <label className="cyber-label" style={{ marginBottom: 0, whiteSpace: 'nowrap' }}>Filter by College:</label>
+            <select className="cyber-select" style={{ width: '260px' }}
+              value={h.deptCollegeFilter}
+              onChange={e => h.setDeptCollegeFilter(e.target.value)}>
+              <option value="">-- All Colleges --</option>
+              {h.colleges.map(c => (
+                <option key={c.collegeId} value={c.collegeId}>{c.collegeName}</option>
+              ))}
+            </select>
+          </div>
           <div style={S.tableWrapper}>
             <table className="leaderboard-table">
               <thead>
@@ -155,8 +166,8 @@ const AdminAddManage = () => {
                 </tr>
               </thead>
               <tbody>
-                {h.departments.length === 0 && <tr><td colSpan={5} style={S.editIndicator}>No departments found</td></tr>}
-                {h.departments.map(d => (
+                {h.departmentsForTable.length === 0 && <tr><td colSpan={5} style={S.editIndicator}>No departments found for this college</td></tr>}
+                {h.departmentsForTable.map(d => (
                   <tr key={d.departmentId}>
                     <td style={{ fontFamily: 'var(--font-code)' }}>{d.departmentId}</td>
                     <td style={{ fontWeight: '500' }}>{d.departmentName}</td>

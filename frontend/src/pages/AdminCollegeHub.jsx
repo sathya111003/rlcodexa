@@ -2,7 +2,7 @@ import React from 'react';
 import { styles } from './AdminPortalStyle';
 
 const AdminCollegeHub = ({
-  colleges, staff, students, selectedHubCollege, setSelectedHubCollege,
+  colleges, departments, staff, students, selectedHubCollege, setSelectedHubCollege,
   setStaffRole, setStaffCollege, setActiveTab, setWhitelistCollege,
   deleteCollege, fetchStaff, deleteStaff, deleteStudent, refreshData,
 }) => {
@@ -50,6 +50,24 @@ const AdminCollegeHub = ({
       </div>
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '20px' }}>
+        <div className="glass-panel" style={styles.panel}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '15px' }}>
+            <h4 style={{ fontWeight: 'bold', color: 'var(--primary-blue)' }}>Departments ({currentCollege ? departments.filter(d => d.collegeId === currentCollege.collegeId).length : 0})</h4>
+          </div>
+          <div style={styles.scrollCardList}>
+            {departments.filter(d => d.collegeId === currentCollege?.collegeId).map((d, idx) => (
+              <div key={idx} style={styles.cardItem}>
+                <div>
+                  <div style={{ fontWeight: '600', fontSize: '14px' }}>{d.departmentName}</div>
+                  <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>ID: {d.departmentId}</div>
+                </div>
+                <span className="cyber-badge" style={{ borderColor: '#10b981', color: '#10b981', fontSize: '10px' }}>{d.status || 'active'}</span>
+              </div>
+            ))}
+            {departments.filter(d => d.collegeId === currentCollege?.collegeId).length === 0 && <div style={styles.boxCenter}>No departments for this college.</div>}
+          </div>
+        </div>
+
         <div className="glass-panel" style={styles.panel}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '15px' }}>
             <h4 style={{ fontWeight: 'bold', color: 'var(--primary-blue)' }}>HODs (Department Heads)</h4>

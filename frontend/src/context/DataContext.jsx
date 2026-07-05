@@ -1,4 +1,4 @@
-import React, { createContext, useState, useEffect, useContext, useRef } from 'react';
+import React, { createContext, useState, useEffect, useContext, useRef, useCallback } from 'react';
 import confetti from 'canvas-confetti';
 import { INITIAL_STUDENT_WHITELIST } from '../data/whitelistData';
 import { AuthContext } from './AuthContext';
@@ -831,6 +831,11 @@ export const DataProvider = ({ children }) => {
     }
   };
 
+  const getDepartmentsForCollege = useCallback((collegeId) => {
+    if (!collegeId || !Array.isArray(departments)) return [];
+    return departments.filter(d => d.collegeId === collegeId);
+  }, [departments]);
+
   const deleteCollege = async (collegeId) => {
     if (isOnline) {
       try {
@@ -889,6 +894,7 @@ export const DataProvider = ({ children }) => {
     deleteStaff,
     deleteCollege,
     refreshData: fetchBackendData,
+    getDepartmentsForCollege,
     completedModules,
     saveAssessmentResult,
     isModuleCompleted,

@@ -32,6 +32,7 @@ const useAdminAddManage = () => {
   // ── Editing IDs ──────────────────────────────────────────────
   const [editingCollege, setEditingCollege] = useState(null);
   const [editingDept, setEditingDept] = useState(null);
+  const [deptCollegeFilter, setDeptCollegeFilter] = useState('');
   const [editingStaff, setEditingStaff] = useState(null);
   const [editingStudent, setEditingStudent] = useState(null);
   const [editingAss, setEditingAss] = useState(null);
@@ -88,9 +89,14 @@ const useAdminAddManage = () => {
   // ── Cascading Helpers ────────────────────────────────────────
   const filteredDepts = useMemo(() => {
     const colId = colleges.find(c => c.collegeName === (studentForm.college || staffForm.college || clgForm.collegeName))?.collegeId;
-    if (!colId) return departments;
+    if (!colId) return [];
     return departments.filter(d => d.collegeId === colId);
   }, [studentForm.college, staffForm.college, clgForm.collegeName, colleges, departments]);
+
+  const departmentsForTable = useMemo(() => {
+    if (!deptCollegeFilter) return departments;
+    return departments.filter(d => d.collegeId === deptCollegeFilter);
+  }, [departments, deptCollegeFilter]);
 
   const hodsForCollege = useMemo(() => {
     if (!studentForm.college) return [];
@@ -429,6 +435,7 @@ const useAdminAddManage = () => {
     expanded, toggleSection, toggleAll,
     // Cascading
     filteredDepts, hodsForCollege, trainersForCollege, deptOptions,
+    departmentsForTable, deptCollegeFilter, setDeptCollegeFilter,
     // Student filter
     studentFilter, setStudentFilter, filteredStudents,
     // CRUD handlers
