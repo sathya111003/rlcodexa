@@ -65,9 +65,8 @@ export const useCoding = ({ setCurrentPage }) => {
       setSelectedModule(null);
       setSelectedSubModule(null);
     } else {
-      // Classic mode: go back to sub-module list
+      // Classic mode: go back one level (keep subModule to show sub-sub-module list)
       setSelectedSubSubModule(null);
-      setSelectedSubModule(null);
     }
   }, [selectedConcept]);
 
@@ -76,7 +75,7 @@ export const useCoding = ({ setCurrentPage }) => {
       setSelectedSubSubModule(null);
     } else if (selectedSubModule) {
       setSelectedSubModule(null);
-    } else if (selectedModule && selectedTopic) {
+    } else if (selectedModule) {
       setSelectedModule(null);
     } else if (selectedTopic) {
       setSelectedTopic(null);
