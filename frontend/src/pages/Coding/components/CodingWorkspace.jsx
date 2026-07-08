@@ -27,6 +27,7 @@ const CodingWorkspace = ({
     consoleTab,
     setConsoleTab,
     executionPhase,
+    hasRunSuccessfully,
     activeQuestion,
     activeStatus,
     activeQuestions,
@@ -61,7 +62,7 @@ const CodingWorkspace = ({
   };
 
   return (
-    <div style={{ height: 'calc(100vh - 60px)', display: 'flex', flexDirection: 'column', gap: '16px', animation: 'fadeIn 0.2s ease' }}>
+    <div style={{ height: 'calc(100vh - 60px)', display: 'flex', flexDirection: 'column', gap: '16px', minHeight: 0, animation: 'fadeIn 0.2s ease' }}>
       <SecureMonitor active={!isSubmitting} />
 
       {/* Header bar */}
@@ -117,8 +118,19 @@ const CodingWorkspace = ({
             {executionPhase === 'running_code' ? 'Compiling...' :
              executionPhase === 'running_tests' ? 'Testing...' : 'Run Code'}
           </button>
-          <button className="btn-neon" onClick={handleSubmitCoding} style={{ padding: '6px 16px', fontSize: '12px', background: 'linear-gradient(135deg, var(--secondary-cyan), var(--primary-blue))' }}>
-            Submit <Send size={14} style={{ marginLeft: '4px' }} />
+          <button
+            className="btn-neon"
+            onClick={handleSubmitCoding}
+            disabled={!hasRunSuccessfully}
+            style={{
+              padding: '6px 16px', fontSize: '12px',
+              background: hasRunSuccessfully ? 'linear-gradient(135deg, var(--secondary-cyan), var(--primary-blue))' : 'rgba(255,255,255,0.05)',
+              opacity: hasRunSuccessfully ? 1 : 0.5,
+              cursor: hasRunSuccessfully ? 'pointer' : 'not-allowed'
+            }}
+          >
+            <Send size={14} style={{ marginLeft: '4px' }} />
+            {hasRunSuccessfully ? 'Submit' : 'Run Code First'}
           </button>
         </div>
       </div>
@@ -199,14 +211,6 @@ const CodingWorkspace = ({
             <p style={styles.qDesc}>{activeQuestion?.desc}</p>
             
             <div>
-              <div style={styles.sectionLabel}>Example Test Case</div>
-              <div style={styles.exampleBlock}>
-                <span style={{ color: 'var(--primary-blue)' }}>Input:</span> {activeQuestion?.inputExample}<br />
-                <span style={{ color: 'var(--secondary-cyan)' }}>Output:</span> {activeQuestion?.outputExample}
-              </div>
-            </div>
-
-            <div>
               <div style={styles.sectionLabel}>Constraints</div>
               <ul style={{ paddingLeft: '16px', fontSize: '12px', color: 'var(--text-muted)', margin: 0, lineHeight: '1.6' }}>
                 {activeQuestion?.constraints?.map((c, i) => (
@@ -235,6 +239,7 @@ const CodingWorkspace = ({
             </div>
             <div style={{ flexGrow: 1, overflow: 'hidden' }}>
               <Editor
+                key={activeQuestion?.id || activeQuestionIdx}
                 height="100%"
                 language={language === 'javascript' ? 'javascript' : language === 'python' ? 'python' : language === 'java' ? 'java' : 'sql'}
                 theme="vs-dark"
@@ -242,6 +247,7 @@ const CodingWorkspace = ({
                 onChange={(val) => {
                   setAnswersCode(prev => ({ ...prev, [activeQuestionIdx]: val }));
                 }}
+                loading={null}
                 options={{
                   minimap: { enabled: false },
                   fontSize: 13.5,

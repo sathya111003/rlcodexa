@@ -108,29 +108,16 @@ const TestCasesPanel = ({ logs, testCases, activeTab, setActiveTab }) => {
                   <pre style={styles.exampleBlock}>{testCases[activeCaseIdx].input}</pre>
                 </div>
                 
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
-                  <div>
-                    <div style={styles.sectionLabel}>Expected Output</div>
-                    <pre style={{
-                      ...styles.exampleBlock,
-                      borderColor: 'rgba(16, 185, 129, 0.2)',
-                      background: 'rgba(16, 185, 129, 0.02)',
-                      color: '#10b981'
-                    }}>
-                      {testCases[activeCaseIdx].expected}
-                    </pre>
-                  </div>
-                  <div>
-                    <div style={styles.sectionLabel}>Your Output</div>
-                    <pre style={{
-                      ...styles.exampleBlock,
-                      borderColor: testCases[activeCaseIdx].passed ? 'rgba(16, 185, 129, 0.2)' : 'rgba(239, 68, 68, 0.2)',
-                      background: testCases[activeCaseIdx].passed ? 'rgba(16, 185, 129, 0.02)' : 'rgba(239, 68, 68, 0.02)',
-                      color: testCases[activeCaseIdx].passed ? '#10b981' : '#ef4444'
-                    }}>
-                      {testCases[activeCaseIdx].got === undefined ? 'undefined' : String(testCases[activeCaseIdx].got)}
-                    </pre>
-                  </div>
+                <div>
+                  <div style={styles.sectionLabel}>Your Output</div>
+                  <pre style={{
+                    ...styles.exampleBlock,
+                    borderColor: testCases[activeCaseIdx].passed ? 'rgba(16, 185, 129, 0.2)' : 'rgba(239, 68, 68, 0.2)',
+                    background: testCases[activeCaseIdx].passed ? 'rgba(16, 185, 129, 0.02)' : 'rgba(239, 68, 68, 0.02)',
+                    color: testCases[activeCaseIdx].passed ? '#10b981' : '#ef4444'
+                  }}>
+                    {testCases[activeCaseIdx].got === undefined ? 'undefined' : String(testCases[activeCaseIdx].got)}
+                  </pre>
                 </div>
               </div>
             ) : (

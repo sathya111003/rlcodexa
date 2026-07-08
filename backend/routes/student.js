@@ -137,8 +137,36 @@ router.post('/session/end', async (req, res) => {
 router.get('/questions/quiz/:assessmentId', async (req, res) => {
   try {
     const questions = await QuizQuestion.findAll({ where: { assessmentId: req.params.assessmentId }, order: [['questionNo','ASC']] });
-    res.json(questions);
+    // Remove correct answers before sending to student's browser to prevent inspection cheating
+    const sanitized = questions.map(q => {
+      const qJson = q.toJSON();
+      delete qJson.answer;
+      return qJson;
+    });
+    res.json(sanitized);
   } catch { res.status(500).json({ success: false, message: "Error retrieving questions." }); }
+});
+
+// ── VERIFY QUIZ QUESTION ANSWER ──────────────────────────────
+router.post('/quiz/verify', async (req, res) => {
+  const { questionId, typedAnswer } = req.body;
+  try {
+    const question = await QuizQuestion.findByPk(questionId);
+    if (!question) {
+      return res.status(404).json({ success: false, message: "Question not found." });
+    }
+    
+    // Check if the typed answer matches the database answer (case-insensitive and trimmed)
+    const isCorrect = question.answer.trim().toLowerCase() === (typedAnswer || '').trim().toLowerCase();
+    
+    if (isCorrect) {
+      res.json({ success: true, isCorrect: true, message: "Correct answer!" });
+    } else {
+      res.json({ success: true, isCorrect: false, message: "Incorrect answer. Please try again." });
+    }
+  } catch (error) {
+    res.status(500).json({ success: false, message: "Error verifying answer." });
+  }
 });
 
 router.get('/questions/coding', async (req, res) => {

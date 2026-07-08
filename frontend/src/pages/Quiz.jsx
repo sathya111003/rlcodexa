@@ -57,21 +57,48 @@ const Quiz = ({ setCurrentPage }) => {
               <h2 style={styles.qText}>{currentQuestion.question}</h2>
             </div>
 
-            <div className="quiz-option-container">
+            <div className="quiz-option-container" style={{ pointerEvents: 'none', opacity: 0.85 }}>
               {currentQuestion.options.map((opt) => {
-                const isSelected = h.selectedAnswers[h.currentIdx] === opt.key;
                 return (
-                  <div key={opt.key} className={`quiz-option-card ${isSelected ? 'selected' : ''}`} onClick={() => h.handleSelectOption(opt.key)}>
-                    <div className="quiz-option-indicator">
-                      {isSelected && <div className="quiz-indicator-dot"></div>}
-                    </div>
-                    <div style={styles.optionText(isSelected)}>
+                  <div key={opt.key} className="quiz-option-card">
+                    <div className="quiz-option-indicator"></div>
+                    <div style={styles.optionText(false)}>
                       <span style={styles.optionKey}>{opt.key}.</span>
                       {opt.text}
                     </div>
                   </div>
                 );
               })}
+            </div>
+
+            <div style={{ marginTop: '24px', marginBottom: '16px' }}>
+              <label style={{ display: 'block', fontSize: '12px', color: 'var(--text-muted)', marginBottom: '8px', fontWeight: 'bold', letterSpacing: '1px' }}>
+                TYPE YOUR ANSWER:
+              </label>
+              <input
+                type="text"
+                value={h.typedAnswer}
+                onChange={(e) => h.setTypedAnswer(e.target.value)}
+                placeholder="Type the correct answer text..."
+                style={{
+                  width: '100%',
+                  padding: '12px 16px',
+                  background: 'rgba(15, 23, 42, 0.6)',
+                  border: '1px solid rgba(0, 191, 255, 0.2)',
+                  borderRadius: '8px',
+                  color: '#fff',
+                  fontSize: '15px',
+                  outline: 'none',
+                  boxSizing: 'border-box',
+                  transition: 'border-color 0.2s'
+                }}
+              />
+              {h.verificationError && (
+                <div style={{ color: '#ef4444', fontSize: '13px', marginTop: '8px', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                  <AlertTriangle size={14} />
+                  <span>{h.verificationError}</span>
+                </div>
+              )}
             </div>
 
             {h.minTimer > 0 && (

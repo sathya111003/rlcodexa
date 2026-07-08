@@ -1,10 +1,10 @@
 const styles = {
   workspace: {
-    height: 'calc(100vh - 120px)',
     display: 'grid',
     gridTemplateColumns: '1fr 1.2fr',
     gap: '16px',
     flexGrow: 1,
+    minHeight: 0,
     overflow: 'hidden'
   },
   leftSide: {
@@ -43,7 +43,7 @@ const styles = {
     flexDirection: 'column',
     flexGrow: 1,
     overflowY: 'auto',
-    height: 'calc(100% - 60px)'
+    minHeight: 0
   },
   qTitle: {
     fontSize: '18px',

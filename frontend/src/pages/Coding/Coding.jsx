@@ -38,7 +38,8 @@ const Coding = ({ setCurrentPage }) => {
     isModuleUnlocked
   } = useCoding({ setCurrentPage });
 
-  const arenaConcepts = selectedLanguage && CONCEPT_MAP[selectedLanguage.id];
+  const isDsa = selectedLanguage?.id === 'dsa';
+  const arenaConcepts = isDsa && selectedLanguage && CONCEPT_MAP[selectedLanguage.id];
 
   // 1. WORKSPACE VIEW — Active question playground
   const activeSub = selectedSubSubModule || selectedSubModule;
@@ -89,7 +90,7 @@ const Coding = ({ setCurrentPage }) => {
     );
   }
 
-  // 4. ARENA: CONCEPT SELECTION (language with arena data selected)
+  // 4. ARENA: CONCEPT SELECTION (DSA only)
   if (arenaConcepts && !selectedConcept) {
     return (
       <ConceptSelector
@@ -111,7 +112,7 @@ const Coding = ({ setCurrentPage }) => {
     );
   }
 
-  // 6. CLASSIC: Module browsing (languages without arena data fall through here)
+  // 6. CLASSIC: Module browsing
   return (
     <ModuleSelector
       selectedLanguage={selectedLanguage}

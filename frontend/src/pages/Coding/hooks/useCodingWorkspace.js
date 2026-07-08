@@ -158,6 +158,7 @@ export const useCodingWorkspace = ({
   const [logs, setLogs] = useState("Console ready. Write code and click 'Run'.");
   const [consoleTab, setConsoleTab] = useState('logs');
   const [executionPhase, setExecutionPhase] = useState('idle'); // 'idle' | 'running_code' | 'running_tests'
+  const [hasRunSuccessfully, setHasRunSuccessfully] = useState(false);
   const isArena = !!(selectedConcept && selectedTopic);
 
   const activeQuestions = useMemo(
@@ -185,7 +186,34 @@ export const useCodingWorkspace = ({
     activeQuestions.forEach((q, idx) => {
       // Find template
       let defaultTemplate = q.templates?.[language] || '';
-      if (!defaultTemplate) {
+      if (defaultTemplate) {
+        // Strip out the correct answer/solution from templates so the compiler starts empty
+        if (language === 'javascript') {
+          const firstBrace = defaultTemplate.indexOf('{');
+          const lastBrace = defaultTemplate.lastIndexOf('}');
+          if (firstBrace !== -1 && lastBrace !== -1) {
+            defaultTemplate = defaultTemplate.substring(0, firstBrace + 1) + 
+              '\n    // Write your JS code here\n' + 
+              defaultTemplate.substring(lastBrace);
+          }
+        } else if (language === 'python') {
+          const colonIdx = defaultTemplate.indexOf(':');
+          if (colonIdx !== -1) {
+            defaultTemplate = defaultTemplate.substring(0, colonIdx + 1) + 
+              '\n    # Write your Python code here\n    pass\n';
+          }
+        } else if (language === 'java') {
+          const firstBrace = defaultTemplate.indexOf('{');
+          const lastBrace = defaultTemplate.lastIndexOf('}');
+          if (firstBrace !== -1 && lastBrace !== -1) {
+            defaultTemplate = defaultTemplate.substring(0, firstBrace + 1) + 
+              '\n    // Write your Java code here\n' + 
+              defaultTemplate.substring(lastBrace);
+          }
+        } else if (language === 'sql') {
+          defaultTemplate = `-- Write SQL query here\n`;
+        }
+      } else {
         const name = q.title?.toLowerCase().replace(/[^a-z0-9]/g, '_') || 'solve';
         if (language === 'python') {
           defaultTemplate = `def ${name}():\n    # Write Python code here\n    pass\n`;
@@ -195,7 +223,7 @@ export const useCodingWorkspace = ({
         } else if (language === 'java') {
           defaultTemplate = `public class Solution {\n    public void ${name}() {\n        \n    }\n}\n`;
         } else if (language === 'sql') {
-          defaultTemplate = `-- Write query here\nSELECT * FROM employees;\n`;
+          defaultTemplate = `-- Write query here\n`;
         }
       }
       initialCodes[idx] = defaultTemplate;
@@ -204,6 +232,7 @@ export const useCodingWorkspace = ({
     setAnswersCode(initialCodes);
     setTestStatus(initialStatus);
     setActiveQuestionIdx(0);
+    setHasRunSuccessfully(false);
     setGlobalTimer(1800);
     setIsSubmitting(false);
     setLogs("Compiler environment ready. Monaco editor synced.");
@@ -272,9 +301,9 @@ export const useCodingWorkspace = ({
       ? String(phase1Result.result) : '(no return value)';
     const p1Error  = phase1Result.success === false ? (phase1Result.error || 'Runtime error') : '';
 
+    const ranOk = phase1Result.success !== false;
     const outputBlock =
       `──────────────────────────────────────────\n` +
-      `  Input  : ${exampleInput}\n` +
       (p1Logs  ? `  Console: ${p1Logs.split('\n').join('\n           ')}\n` : '') +
       (p1Error ? `  Error  : ${p1Error}\n`
                : `  Output : ${p1Output}\n`) +
@@ -313,6 +342,7 @@ export const useCodingWorkspace = ({
       [activeQuestionIdx]: { hasRun: true, passed: passedCount, testCases: results }
     }));
 
+    setHasRunSuccessfully(ranOk);
     setExecutionPhase('idle');
     setConsoleTab('testcases');
 
@@ -371,6 +401,7 @@ export const useCodingWorkspace = ({
     consoleTab,
     setConsoleTab,
     executionPhase,
+    hasRunSuccessfully,
     activeQuestion,
     activeStatus,
     activeQuestions,

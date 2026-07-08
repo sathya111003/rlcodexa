@@ -27,6 +27,9 @@ app.use('/api/hod',     hodRoutes);
 app.use('/api/trainer', trainerRoutes);
 app.use('/api/student', studentRoutes);
 
+// ── Root ──────────────────────────────────────────────────────
+app.get('/', (req, res) => res.json({ success: true, message: 'CodeGate LMS API' }));
+
 // ── Health check ──────────────────────────────────────────────
 app.get('/api/health', async (req, res) => {
   let dbStatus = 'disconnected';
@@ -69,6 +72,7 @@ sequelize.authenticate()
     require('./models/StudentModule');
     require('./models/StudentProgress');
     require('./models/Submission');
+    require('./models/ExamStructure');
     return sequelize.sync({ alter: true });
   })
   .then(() => logger.info('DB_TABLES_SYNCED', { status: 'all tables synced' }))
