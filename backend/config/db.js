@@ -1,20 +1,25 @@
 const { Sequelize } = require('sequelize');
 require('dotenv').config();
 
-const sequelize = new Sequelize({
-  dialect: 'sqlite',
-  storage: 'database.sqlite',
-  logging: false,   // set to console.log to see SQL queries
-  pool: {
-    max: 5,
-    min: 0,
-    acquire: 30000,
-    idle: 10000
-  },
-  define: {
-    timestamps: false,   // models control their own timestamps
-    underscored: false
+const sequelize = new Sequelize(
+  process.env.DB_NAME || 'rlcodexa_assessment',
+  process.env.DB_USER || 'admin',
+  process.env.DB_PASSWORD || 'rlcodexa12345',
+  {
+    host: process.env.DB_HOST || 'rl-codexa-assessment.c32i6kwoy1q3.ap-south-2.rds.amazonaws.com',
+    dialect: 'mysql',
+    logging: false,
+    pool: {
+      max: 5,
+      min: 0,
+      acquire: 30000,
+      idle: 10000
+    },
+    define: {
+      timestamps: false,
+      underscored: false
+    }
   }
-});
+);
 
 module.exports = sequelize;
