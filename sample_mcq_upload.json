@@ -1,0 +1,32 @@
+[
+  {
+    "question": "What is the time complexity of binary search?",
+    "options": ["O(n)", "O(log n)", "O(n^2)", "O(1)"],
+    "answer": "O(log n)",
+    "module": "Algorithms"
+  },
+  {
+    "question": "Which data structure uses FIFO principle?",
+    "options": ["Stack", "Queue", "Tree", "Graph"],
+    "answer": "Queue",
+    "module": "Data Structures"
+  },
+  {
+    "question": "What does HTML stand for?",
+    "options": ["Hyper Text Markup Language", "High Tech Modern Language", "Hyper Transfer Markup Language", "Home Tool Markup Language"],
+    "answer": "Hyper Text Markup Language",
+    "module": "Web Basics"
+  },
+  {
+    "question": "Which of the following is a relational database?",
+    "options": ["MongoDB", "MySQL", "Redis", "Cassandra"],
+    "answer": "MySQL",
+    "module": "Databases"
+  },
+  {
+    "question": "What is the output of 2 + '2' in JavaScript?",
+    "options": ["4", "22", "Error", "undefined"],
+    "answer": "22",
+    "module": "JavaScript"
+  }
+]

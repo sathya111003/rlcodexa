@@ -1,0 +1,29 @@
+[
+  {
+    "title": "Find Maximum Element",
+    "desc": "Write a function that takes an array of integers and returns the maximum element.",
+    "difficulty": "Easy",
+    "language": "Python",
+    "inputExample": "[3, 7, 2, 9, 1]",
+    "outputExample": "9",
+    "constraints": ["1 <= arr.length <= 1000", "-10^6 <= arr[i] <= 10^6"]
+  },
+  {
+    "title": "Check Palindrome",
+    "desc": "Write a function that returns true if a given string is a palindrome (reads the same forwards and backwards).",
+    "difficulty": "Easy",
+    "language": "JavaScript",
+    "inputExample": "racecar",
+    "outputExample": "true",
+    "constraints": ["1 <= s.length <= 1000"]
+  },
+  {
+    "title": "Fibonacci Sequence",
+    "desc": "Write a function that returns the nth Fibonacci number. F(0)=0, F(1)=1.",
+    "difficulty": "Medium",
+    "language": "Python",
+    "inputExample": "6",
+    "outputExample": "8",
+    "constraints": ["0 <= n <= 30"]
+  }
+]
