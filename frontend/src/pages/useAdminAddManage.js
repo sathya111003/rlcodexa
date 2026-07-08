@@ -328,13 +328,10 @@ const useAdminAddManage = () => {
     } else {
       const studentId = studentForm.id.toUpperCase();
       const newStudent = {
-        id: studentId, name: studentForm.name,
+        studentId: studentForm.id.toUpperCase(), name: studentForm.name,
         email: studentForm.email, password: studentForm.password,
         college: studentForm.college, department: studentForm.department,
-        hod: studentForm.hod, trainer: studentForm.trainer,
-        registered: true, status: 'active',
-        completedQuiz: false, quizScore: 0, completedCoding: false, codingScore: 0,
-        points: 0, level: 'Beginner', infractionCount: 0,
+        hodId: studentForm.hod, trainerId: studentForm.trainer,
       };
       const apiPayload = {
         studentId, name: studentForm.name,

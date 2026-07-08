@@ -230,6 +230,8 @@ const useAdminPortal = () => {
           password: studentPassword,
           college: studentCollege,
           department: studentDepartment,
+          hodId: studentHod,
+          trainerId: studentTrainer,
         });
         if (data.success) {
           showToast(`Student ${studentName} created successfully.`, 'success');

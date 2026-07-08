@@ -10,7 +10,6 @@ import { CODING_LANGUAGES } from '../../data/codingModules';
 import { PYTHON_CONCEPTS, JAVA_CONCEPTS, SQL_CONCEPTS, JS_CONCEPTS, DSA_CONCEPTS } from '../../data/codingArena';
 
 const CONCEPT_MAP = {
-  python: PYTHON_CONCEPTS,
   java: JAVA_CONCEPTS,
   sql: SQL_CONCEPTS,
   javascript: JS_CONCEPTS,

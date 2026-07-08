@@ -4,7 +4,7 @@
   "rewrites": [
     {
       "source": "/api/(.*)",
-      "destination": "https://rlcodexabackendlast.onrender.com/api/$1"
+      "destination": "https://rlcodexa-assesment.onrender.com/api/$1"
     },
     {
       "source": "/(.*)",
