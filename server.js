@@ -73,28 +73,35 @@ function registerModels() {
   require('./models/Message');
 }
 
-// ── Listen FIRST (Render needs port bound immediately) ────────
-app.listen(PORT, '0.0.0.0', () => {
-  logger.info('SERVER_START', { port: PORT, status: 'listening' });
-});
-
-// ── DB connect + sync AFTER listen (background, non-blocking) ─
-(async () => {
+// ── Safe DB Connect (never crashes the process) ──────────────
+async function safeConnect() {
   try {
-    await sequelize.authenticate();
+    await Promise.race([
+      sequelize.authenticate(),
+      new Promise((_, reject) => setTimeout(() => reject(new Error('DB_CONNECT_TIMEOUT')), 15000))
+    ]);
     logger.info('DB_CONNECTED', { dialect: 'mysql' });
-
     registerModels();
     await sequelize.sync({ alter: true });
     logger.info('DB_TABLES_SYNCED', { status: 'all tables synced' });
     dbReady = true;
   } catch (err) {
     logger.error('DB_CONNECTION_FAILED', { error: err.message });
-    logger.info('SERVER_RUNNING_DEGRADED', { message: 'Server is up but DB is unavailable. Retries via pool.' });
+    logger.info('SERVER_RUNNING', { message: 'Server is up. DB will retry on next request.' });
   }
-})();
+}
 
-// ── Graceful shutdown ─────────────────────────────────────────
+// ── Listen FIRST (Render needs port bound immediately) ────────
+app.listen(PORT, '0.0.0.0', () => {
+  logger.info('SERVER_START', { port: PORT, status: 'listening' });
+  safeConnect();
+});
+
+// ── Prevent crashes from DB errors ────────────────────────────
 process.on('unhandledRejection', (err) => {
   logger.error('UNHANDLED_REJECTION', { error: err.message || String(err) });
+});
+
+process.on('uncaughtException', (err) => {
+  logger.error('UNCAUGHT_EXCEPTION', { error: err.message || String(err) });
 });

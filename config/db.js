@@ -16,22 +16,11 @@ const sequelize = new Sequelize(
       acquire: 30000,
       idle: 10000
     },
-    retry: {
-      max: 5,
-      match: [
-        /ECONNREFUSED/,
-        /EHOSTUNREACH/,
-        /ETIMEDOUT/,
-        /ENOTFOUND/,
-        /SequelizeConnectionError/,
-        /SequelizeConnectionRefusedError/,
-        /SequelizeTimeoutError/,
-      ],
-      backoffBase: 1000,
-      backoffExponent: 1.5,
-    },
     dialectOptions: {
       connectTimeout: 10000,
+      options: {
+        requestTimeout: 10000
+      }
     },
     define: {
       timestamps: false,
