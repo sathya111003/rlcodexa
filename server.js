@@ -45,29 +45,6 @@ app.get('/api/health', async (req, res) => {
   res.json({ status: 'online', database: dbStatus, dialect: 'mysql' });
 });
 
-// ── DB Connection Helper ──────────────────────────────────────
-async function connectDB(retries = 5, delay = 3000) {
-  for (let attempt = 1; attempt <= retries; attempt++) {
-    try {
-      await sequelize.authenticate();
-      logger.info('DB_CONNECTED', { dialect: 'mysql', attempt });
-      return true;
-    } catch (err) {
-      logger.warn('DB_CONNECT_RETRY', {
-        attempt,
-        maxRetries: retries,
-        error: err.message,
-        retryIn: `${delay}ms`
-      });
-      if (attempt < retries) {
-        await new Promise(resolve => setTimeout(resolve, delay));
-        delay = Math.min(delay * 1.5, 15000);
-      }
-    }
-  }
-  return false;
-}
-
 // ── Sync Models ───────────────────────────────────────────────
 function registerModels() {
   require('./models/User');
@@ -96,29 +73,26 @@ function registerModels() {
   require('./models/Message');
 }
 
-// ── Start Server ──────────────────────────────────────────────
-async function startServer() {
-  const connected = await connectDB(5, 3000);
+// ── Listen FIRST (Render needs port bound immediately) ────────
+app.listen(PORT, '0.0.0.0', () => {
+  logger.info('SERVER_START', { port: PORT, status: 'listening' });
+});
 
-  if (connected) {
-    try {
-      registerModels();
-      await sequelize.sync({ alter: true });
-      logger.info('DB_TABLES_SYNCED', { status: 'all tables synced' });
-      dbReady = true;
-    } catch (err) {
-      logger.error('DB_SYNC_FAILED', { error: err.message });
-    }
-  } else {
-    logger.error('DB_STARTUP_FAILED', { message: 'Could not connect to database after retries. Server starting in degraded mode.' });
+// ── DB connect + sync AFTER listen (background, non-blocking) ─
+(async () => {
+  try {
+    await sequelize.authenticate();
+    logger.info('DB_CONNECTED', { dialect: 'mysql' });
+
+    registerModels();
+    await sequelize.sync({ alter: true });
+    logger.info('DB_TABLES_SYNCED', { status: 'all tables synced' });
+    dbReady = true;
+  } catch (err) {
+    logger.error('DB_CONNECTION_FAILED', { error: err.message });
+    logger.info('SERVER_RUNNING_DEGRADED', { message: 'Server is up but DB is unavailable. Retries via pool.' });
   }
-
-  app.listen(PORT, () => {
-    logger.info('SERVER_START', { port: PORT, status: 'listening', dbReady });
-  });
-}
-
-startServer();
+})();
 
 // ── Graceful shutdown ─────────────────────────────────────────
 process.on('unhandledRejection', (err) => {
