@@ -26,11 +26,15 @@ const sequelize = new Sequelize(
   }
 );
 
-// Fix: Sequelize 6.x injects a mssql-style `options` key into dialectOptions
-// that MySQL2 3.x rejects. Remove it to prevent the "Ignoring invalid
-// configuration option" warning.
-if (sequelize.config.dialectOptions && sequelize.config.dialectOptions.options) {
-  delete sequelize.config.dialectOptions.options;
+// Fix: Sequelize 6.x internally injects a mssql-style `options` key into
+// dialectOptions on every new connection. MySQL2 3.x rejects it with a
+// warning. A one-time delete isn't enough — we must block it persistently.
+if (sequelize.config.dialectOptions) {
+  Object.defineProperty(sequelize.config.dialectOptions, 'options', {
+    get()    { return undefined; },
+    set()    { /* discard — prevents Sequelize from injecting mssql opts */ },
+    configurable: true,
+  });
 }
 
 module.exports = sequelize;
