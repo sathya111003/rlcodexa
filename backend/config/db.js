@@ -1,5 +1,24 @@
-const { Sequelize } = require('sequelize');
 require('dotenv').config();
+
+// ── MySQL2 monkey-patch (fixes Sequelize 6 + mysql2 3 warning) ──
+// Sequelize 6.x injects a mssql-style `options` key into dialectOptions
+// on every connection. MySQL2 3.x rejects it. We patch mysql2's
+// createConnection/createPool to strip it before mysql2 validates.
+const mysql2 = require('mysql2');
+const _origCreateConnection = mysql2.createConnection.bind(mysql2);
+const _origCreatePool      = mysql2.createPool.bind(mysql2);
+
+function stripInvalidKeys(config) {
+  if (config && typeof config === 'object' && config.options) {
+    delete config.options;
+  }
+  return config;
+}
+
+mysql2.createConnection = (cfg) => _origCreateConnection(stripInvalidKeys(cfg));
+mysql2.createPool      = (cfg) => _origCreatePool(stripInvalidKeys(cfg));
+
+const { Sequelize } = require('sequelize');
 
 const sequelize = new Sequelize(
   process.env.DB_NAME || 'rlcodexa_assessment',
@@ -25,16 +44,5 @@ const sequelize = new Sequelize(
     }
   }
 );
-
-// Fix: Sequelize 6.x internally injects a mssql-style `options` key into
-// dialectOptions on every new connection. MySQL2 3.x rejects it with a
-// warning. A one-time delete isn't enough — we must block it persistently.
-if (sequelize.config.dialectOptions) {
-  Object.defineProperty(sequelize.config.dialectOptions, 'options', {
-    get()    { return undefined; },
-    set()    { /* discard — prevents Sequelize from injecting mssql opts */ },
-    configurable: true,
-  });
-}
 
 module.exports = sequelize;
