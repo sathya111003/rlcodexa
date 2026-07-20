@@ -9,12 +9,13 @@ const QUICK_ACTIONS = [
   { key: 'reports',    label: 'Generate Report',      icon: FileText,       color: '#8b5cf6' },
   { key: 'evaluations', label: 'View Evaluations',    icon: ClipboardCheck, color: '#06B6D4' },
   { key: 'bulk',       label: 'Bulk Upload',          icon: Upload,         color: '#ec4899' },
+  { key: 'messages',   label: 'Student Messages',     icon: Mail,           color: '#3b82f6', external: true },
 ];
 
 const LEVEL_ORDER = ['Novice', 'Apprentice', 'Specialist', 'Expert', 'AI Architect'];
 
-const StaffDashboard = memo(({ setActiveTab }) => {
-  const { currentUser, hodInfo, metrics, levelCounts } = useStaffDashboard();
+const StaffDashboard = memo(({ setActiveTab, setCurrentPage }) => {
+  const { currentUser, hodInfo, metrics, levelCounts, notifications } = useStaffDashboard();
 
   if (!currentUser) return null;
 
@@ -80,6 +81,35 @@ const StaffDashboard = memo(({ setActiveTab }) => {
       </div>
 
       <div className="glass-panel" style={{ padding: '20px' }}>
+        <h3 style={s.sectionTitle}>💬 Recent Student Messages</h3>
+        {(!notifications || notifications.length === 0) ? (
+          <p style={{ color: 'var(--text-muted)', fontSize: '13px', margin: 0 }}>No messages from students yet.</p>
+        ) : (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+            {notifications.map((notif, idx) => (
+              <div key={idx} style={{
+                padding: '12px',
+                background: 'rgba(255, 255, 255, 0.02)',
+                border: '1px solid rgba(255, 255, 255, 0.05)',
+                borderRadius: '8px',
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center'
+              }}>
+                <div>
+                  <strong style={{ color: '#fff', fontSize: '14px' }}>{notif.title}</strong>
+                  <p style={{ color: 'var(--text-muted)', fontSize: '13px', margin: '4px 0 0 0' }}>{notif.message}</p>
+                </div>
+                <span style={{ color: 'var(--text-muted)', fontSize: '11px' }}>
+                  {new Date(notif.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                </span>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      <div className="glass-panel" style={{ padding: '20px' }}>
         <h3 style={s.sectionTitle}>Quick Actions</h3>
         <div style={s.quickActionGrid}>
           {QUICK_ACTIONS.map(action => {
@@ -89,7 +119,7 @@ const StaffDashboard = memo(({ setActiveTab }) => {
                 key={action.key}
                 className="btn-cyber-outline"
                 style={{ ...s.quickActionBtn, borderColor: `${action.color}44`, color: action.color }}
-                onClick={() => setActiveTab?.(action.key)}
+                onClick={() => action.external ? setCurrentPage?.('messages') : setActiveTab?.(action.key)}
               >
                 <Icon size={16} />
                 {action.label}

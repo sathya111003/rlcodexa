@@ -73,6 +73,7 @@ const useQuiz = ({ setCurrentPage }) => {
   const [minTimer, setMinTimer] = useState(10);
   const [quizFinished, setQuizFinished] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(true);
+  const [rulesAccepted, setRulesAccepted] = useState(false);
 
   // Initialize questions
   useEffect(() => {
@@ -123,6 +124,7 @@ const useQuiz = ({ setCurrentPage }) => {
 
   // Handle timer auto-submit
   useEffect(() => {
+    if (!rulesAccepted) return;
     if (globalTimer <= 0) {
       setQuizFinished(true);
       updateQuizScore(0); // If time runs out, submit with 0 or last correct score
@@ -131,14 +133,14 @@ const useQuiz = ({ setCurrentPage }) => {
     }
     const interval = setInterval(() => setGlobalTimer(prev => prev - 1), 1000);
     return () => clearInterval(interval);
-  }, [globalTimer]);
+  }, [globalTimer, rulesAccepted]);
 
   useEffect(() => { setMinTimer(10); }, [currentIdx]);
   useEffect(() => {
-    if (minTimer <= 0) return;
+    if (!rulesAccepted || minTimer <= 0) return;
     const timeout = setTimeout(() => setMinTimer(prev => prev - 1), 1000);
     return () => clearTimeout(timeout);
-  }, [minTimer, currentIdx]);
+  }, [minTimer, currentIdx, rulesAccepted]);
 
   const verifyAnswer = async (questionId, answerText) => {
     if (isOnline) {
@@ -221,6 +223,7 @@ const useQuiz = ({ setCurrentPage }) => {
     typedAnswer, setTypedAnswer, verificationError,
     globalTimer, minTimer, quizFinished, isFullscreen, formatTime,
     handleNext, handlePrev, handleSubmitQuiz,
+    rulesAccepted, setRulesAccepted,
   };
 };
 

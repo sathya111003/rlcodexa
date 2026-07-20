@@ -11,6 +11,16 @@ import {
 } from '../shared/services/adminService';
 import { fetchModules } from '../shared/services/moduleService';
 import { saveCompletedModule } from '../shared/services/quizService';
+import {
+  sendMessage,
+  fetchThreads,
+  fetchThread,
+  markRead,
+  markThreadRead,
+  fetchUnreadCount,
+  fetchTrainerStudents,
+  fetchStudentTrainer,
+} from '../shared/services/messageService';
 
 export {
   fetchBackendStatus,
@@ -28,4 +38,12 @@ export {
   login,
   logout,
   saveCompletedModule,
+  sendMessage,
+  fetchThreads,
+  fetchThread,
+  markRead,
+  markThreadRead,
+  fetchUnreadCount,
+  fetchTrainerStudents,
+  fetchStudentTrainer,
 };

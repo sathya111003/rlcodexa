@@ -14,68 +14,97 @@ app.use(cors());
 app.use(express.json());
 app.use(logger.request);
 
-// ── Routes ────────────────────────────────────────────────────
-const authRoutes    = require('./routes/auth');
-const adminRoutes   = require('./routes/admin');
-const hodRoutes     = require('./routes/hod');
-const trainerRoutes = require('./routes/trainer');
-const studentRoutes = require('./routes/student');
+// ── DB ready flag ────────────────────────────────────────────
+let dbReady = false;
 
-app.use('/api/auth',    authRoutes);
-app.use('/api/admin',   adminRoutes);
-app.use('/api/hod',     hodRoutes);
-app.use('/api/trainer', trainerRoutes);
-app.use('/api/student', studentRoutes);
+// ── Routes ────────────────────────────────────────────────────
+const authRoutes     = require('./routes/auth');
+const adminRoutes    = require('./routes/admin');
+const hodRoutes      = require('./routes/hod');
+const trainerRoutes  = require('./routes/trainer');
+const studentRoutes  = require('./routes/student');
+const messageRoutes  = require('./routes/messages');
+
+app.use('/api/auth',     authRoutes);
+app.use('/api/admin',    adminRoutes);
+app.use('/api/hod',      hodRoutes);
+app.use('/api/trainer',  trainerRoutes);
+app.use('/api/student',  studentRoutes);
+app.use('/api/messages', messageRoutes);
 
 // ── Root ──────────────────────────────────────────────────────
 app.get('/', (req, res) => res.json({ success: true, message: 'CodeGate LMS API' }));
+
+// ── API root (prevents "Cannot GET /api" from hosting health checks) ──
+app.get('/api', (req, res) => res.json({ success: true, message: 'CodeGate LMS API', version: '2.0.0', status: 'online' }));
 
 // ── Health check ──────────────────────────────────────────────
 app.get('/api/health', async (req, res) => {
   let dbStatus = 'disconnected';
   try {
-    await sequelize.authenticate();
+    await sequelize.authenticate({ timeout: 5000 });
     dbStatus = 'connected';
   } catch { /* DB not available */ }
   res.json({ status: 'online', database: dbStatus, dialect: 'mysql' });
 });
 
-// ── Start ─────────────────────────────────────────────────────
-app.listen(PORT, () => {
+// ── Sync Models ───────────────────────────────────────────────
+function registerModels() {
+  require('./models/User');
+  require('./models/Profile');
+  require('./models/Assessment');
+  require('./models/AssessmentResult');
+  require('./models/AssessmentSchedule');
+  require('./models/AssessmentSession');
+  require('./models/AssessmentSetting');
+  require('./models/Batch');
+  require('./models/College');
+  require('./models/Department');
+  require('./models/Evaluation');
+  require('./models/Log');
+  require('./models/Metric');
+  require('./models/Module');
+  require('./models/Question');
+  require('./models/QuestionAttempt');
+  require('./models/Section');
+  require('./models/Semester');
+  require('./models/StudentAttendance');
+  require('./models/StudentModule');
+  require('./models/StudentProgress');
+  require('./models/Submission');
+  require('./models/ExamStructure');
+  require('./models/Message');
+}
+
+// ── Safe DB Connect (never crashes the process) ──────────────
+async function safeConnect() {
+  try {
+    await Promise.race([
+      sequelize.authenticate(),
+      new Promise((_, reject) => setTimeout(() => reject(new Error('DB_CONNECT_TIMEOUT')), 15000))
+    ]);
+    logger.info('DB_CONNECTED', { dialect: 'mysql' });
+    registerModels();
+    await sequelize.sync({ alter: true });
+    logger.info('DB_TABLES_SYNCED', { status: 'all tables synced' });
+    dbReady = true;
+  } catch (err) {
+    logger.error('DB_CONNECTION_FAILED', { error: err.message });
+    logger.info('SERVER_RUNNING', { message: 'Server is up. DB will retry on next request.' });
+  }
+}
+
+// ── Listen FIRST (Render needs port bound immediately) ────────
+app.listen(PORT, '0.0.0.0', () => {
   logger.info('SERVER_START', { port: PORT, status: 'listening' });
+  safeConnect();
 });
 
-// Sync all Sequelize models (create tables if not exist)
-sequelize.authenticate()
-  .then(() => {
-    logger.info('DB_CONNECTED', { dialect: 'mysql' });
-    // Import all models so they are registered before sync
-    require('./models/User');
-    require('./models/Profile');
-    require('./models/Assessment');
-    require('./models/AssessmentResult');
-    require('./models/AssessmentSchedule');
-    require('./models/AssessmentSession');
-    require('./models/AssessmentSetting');
-    require('./models/Batch');
-    require('./models/College');
-    require('./models/Department');
-    require('./models/Evaluation');
-    require('./models/Log');
-    require('./models/Metric');
-    require('./models/Module');
-    require('./models/Question');
-    require('./models/QuestionAttempt');
-    require('./models/Section');
-    require('./models/Semester');
-    require('./models/StudentAttendance');
-    require('./models/StudentModule');
-    require('./models/StudentProgress');
-    require('./models/Submission');
-    require('./models/ExamStructure');
-    return sequelize.sync({ alter: true });
-  })
-  .then(() => logger.info('DB_TABLES_SYNCED', { status: 'all tables synced' }))
-  .catch(err => {
-    logger.error('DB_CONNECTION_FAILED', { error: err.message });
-  });
+// ── Prevent crashes from DB errors ────────────────────────────
+process.on('unhandledRejection', (err) => {
+  logger.error('UNHANDLED_REJECTION', { error: err.message || String(err) });
+});
+
+process.on('uncaughtException', (err) => {
+  logger.error('UNCAUGHT_EXCEPTION', { error: err.message || String(err) });
+});

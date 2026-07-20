@@ -17,7 +17,6 @@ const TABS = [
   { key: 'questions',  label: 'Questions',            icon: HelpCircle },
   { key: 'reports',    label: 'Reports',              icon: FileText },
   { key: 'evaluations', label: 'Evaluations',         icon: ClipboardCheck },
-  { key: 'bulk',       label: 'Bulk Upload',          icon: Upload },
 ];
 
 const TabFallback = () => (
@@ -26,13 +25,13 @@ const TabFallback = () => (
   </div>
 );
 
-const StaffPortal = memo(({ mode }) => {
+const StaffPortal = memo(({ mode, setCurrentPage }) => {
   const h = useStaffPortal({ mode });
 
   const renderTab = useCallback(() => {
     switch (h.activeTab) {
       case 'dashboard':
-        return <StaffDashboard setActiveTab={h.setActiveTab} />;
+        return <StaffDashboard setActiveTab={h.setActiveTab} setCurrentPage={setCurrentPage} />;
       case 'directory':
         return <StaffDirectory
           departments={h.departments}

@@ -21,7 +21,8 @@ import {
 
 export const DataContext = createContext();
 
-const API_BASE_URL = import.meta.env.VITE_API_URL || 'https://rlcodexa-assesment.onrender.com/api';
+// const API_BASE_URL = import.meta.env.VITE_API_URL || 'https://localhost:5000/api';
+const API_BASE_URL = import.meta.env.VITE_API_URL || 'https://rlcodexabackend.onrender.com/api';
 
 const DEPARTMENTS = [
   "Computer Science & Engineering",
@@ -92,7 +93,7 @@ export const DataProvider = ({ children }) => {
         });
         result = merged;
       }
-    } catch (e) {}
+    } catch (e) { }
     return result;
   };
 
@@ -112,7 +113,7 @@ export const DataProvider = ({ children }) => {
                 setCompletedModules(fresh.completedModules);
                 try {
                   localStorage.setItem('codegate_v2_completed_modules', JSON.stringify(fresh.completedModules));
-                } catch (e) {}
+                } catch (e) { }
               }
               return { ...prev, ...fresh, role: 'student' };
             }
@@ -133,7 +134,7 @@ export const DataProvider = ({ children }) => {
           fetchAnalytics(),
         ];
         const [logsData, collegesData, deptData, batchData, sectionData, semesterData, moduleData, analyticsData] = await Promise.all(promises);
-        
+
         if (activeUser) {
           setActivityLogs(logsData);
         }
@@ -143,7 +144,21 @@ export const DataProvider = ({ children }) => {
         setSections(sectionData);
         setSemesters(semesterData);
         if (activeUser) {
-          setModules(processModuleData(moduleData));
+          let processed = processModuleData(moduleData);
+          if (activeUser.role === 'student') {
+            try {
+              const studentId = activeUser.id || activeUser.studentId;
+              const res = await fetch(`${API_BASE_URL}/student/modules?studentId=${studentId}`);
+              if (res.ok) {
+                const assigned = await res.json();
+                const assignedIds = new Set(assigned.map(a => a.moduleId));
+                processed = processed.filter(m => assignedIds.has(m.moduleId || m.id));
+              }
+            } catch (e) {
+              console.warn("Error filtering student modules online:", e);
+            }
+          }
+          setModules(processed);
         }
         setAnalytics(analyticsData);
       };
@@ -387,6 +402,35 @@ export const DataProvider = ({ children }) => {
       }
     } else {
       return { success: false, message: "Database connection failed. Cannot log in." };
+    }
+  };
+
+  const forgotPassword = async (email, role, newPassword) => {
+    if (isOnline) {
+      try {
+        const backendRole = role === 'assessment' ? 'student' : (role === 'staff' ? 'trainer' : role);
+        const response = await fetch(`${API_BASE_URL}/auth/forgot-password`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email, role: backendRole, newPassword })
+        });
+        const data = await response.json();
+        return data;
+      } catch (e) {
+        return { success: false, message: "Connection to Express server failed." };
+      }
+    } else {
+      const backendRole = role === 'assessment' ? 'student' : (role === 'staff' ? 'trainer' : role);
+      if (backendRole === 'student') {
+        const studentIdx = students.findIndex(s => s.email?.toLowerCase() === email.trim().toLowerCase());
+        if (studentIdx !== -1) {
+          const updated = [...students];
+          updated[studentIdx].password = newPassword;
+          setStudents(updated);
+          return { success: true, message: "Password reset successful (Offline Mode)!" };
+        }
+      }
+      return { success: false, message: "Account not found in offline database." };
     }
   };
 
@@ -879,6 +923,7 @@ export const DataProvider = ({ children }) => {
     registerStudent,
     registerDirectStudent,
     loginStudent,
+    forgotPassword,
     logoutStudent,
     updateQuizScore,
     updateCodingScore,

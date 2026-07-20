@@ -359,4 +359,19 @@ router.get('/hod-info', async (req, res) => {
   }
 });
 
+// ── GET /api/trainer/notifications ──────────────────────────
+router.get('/notifications', async (req, res) => {
+  try {
+    const { userId } = req.query;
+    const { Notification } = require('../models/Metric');
+    const list = await Notification.findAll({
+      where: { userId: userId || 'USR200' },
+      order: [['createdAt', 'DESC']]
+    });
+    res.json({ success: true, notifications: list });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+});
+
 module.exports = router;

@@ -20,9 +20,9 @@ export const AuthProvider = ({ children }) => {
   const checkStatus = async () => {
     try {
       const data = await fetchBackendStatus();
-      const isServerOnline = data?.status === 'online';
-      setIsOnline(isServerOnline);
-      return isServerOnline;
+      const isFullyOnline = data?.status === 'online' && data?.database === 'connected';
+      setIsOnline(isFullyOnline);
+      return isFullyOnline;
     } catch (e) {
       setIsOnline(false);
       return false;

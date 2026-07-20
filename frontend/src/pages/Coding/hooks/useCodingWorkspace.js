@@ -159,6 +159,7 @@ export const useCodingWorkspace = ({
   const [consoleTab, setConsoleTab] = useState('logs');
   const [executionPhase, setExecutionPhase] = useState('idle'); // 'idle' | 'running_code' | 'running_tests'
   const [hasRunSuccessfully, setHasRunSuccessfully] = useState(false);
+  const [rulesAccepted, setRulesAccepted] = useState(false);
   const isArena = !!(selectedConcept && selectedTopic);
 
   const activeQuestions = useMemo(
@@ -168,6 +169,7 @@ export const useCodingWorkspace = ({
 
   // Time Countdown
   useEffect(() => {
+    if (!rulesAccepted) return;
     if (globalTimer <= 0) {
       handleSubmitCoding();
       return;
@@ -176,7 +178,7 @@ export const useCodingWorkspace = ({
       setGlobalTimer(prev => prev - 1);
     }, 1000);
     return () => clearInterval(interval);
-  }, [globalTimer]);
+  }, [globalTimer, rulesAccepted]);
 
   // Load initial templates
   useEffect(() => {
@@ -255,16 +257,41 @@ export const useCodingWorkspace = ({
     const exampleArgs   = parseInputValues(exampleInput);
     const testcases     = generateCases(activeQuestion);
 
+    const expectedFuncName = (() => {
+      const template = activeQuestion.templates?.[language] || '';
+      if (template) {
+        if (language === 'javascript') {
+          const m = template.match(/function\s+(\w+)/) || template.match(/const\s+(\w+)\s*=\s*\(/) || template.match(/let\s+(\w+)\s*=\s*\(/) || template.match(/var\s+(\w+)\s*=\s*\(/);
+          return m ? m[1] : null;
+        }
+        if (language === 'python') {
+          const m = template.match(/def\s+(\w+)/);
+          return m ? m[1] : null;
+        }
+      } else {
+        const name = activeQuestion.title?.toLowerCase().replace(/[^a-z0-9]/g, '_') || 'solve';
+        if (language === 'python') return name;
+        if (language === 'javascript') return name.replace(/_([a-z])/g, (g) => g[1].toUpperCase());
+      }
+      return null;
+    })();
+
     // ── Helper: run one case offline (JS only) ──────────────────────────
-    const runOffline = (code, args) => {
+    const runOffline = (code, args, expName) => {
       try {
-        const funcMatch = code.match(/function\s+(\w+)/) || code.match(/const\s+(\w+)\s*=\s*\(/);
+        const funcMatch = code.match(/function\s+(\w+)/) || code.match(/const\s+(\w+)\s*=\s*\(/) || code.match(/let\s+(\w+)\s*=\s*\(/) || code.match(/var\s+(\w+)\s*=\s*\(/);
         const funcName  = funcMatch ? funcMatch[1] : null;
-        if (!funcName) return { success: false, error: 'No function found.', logs: '' };
         const executor = new Function('args', `
           let _logs = [];
           const console = { log: (...a) => _logs.push(a.map(String).join(' ')), error: (...a) => _logs.push('[ERR] ' + a.join(' ')) };
-          try { ${code}; return { success: true, result: ${funcName}(...args), logs: _logs }; }
+          try {
+            ${code}
+            if (${expName ? `typeof ${expName} === 'function'` : 'false'}) {
+              return { success: true, result: ${expName}(...args), logs: _logs };
+            }
+            ${funcName ? `if (typeof ${funcName} === 'function') { return { success: true, result: ${funcName}(...args), logs: _logs }; }` : ''}
+            return { success: true, result: _logs.length > 0 ? _logs.join('\\n') : undefined, logs: _logs };
+          }
           catch(e) { return { success: false, error: e.message, logs: _logs }; }
         `);
         return executor(args);
@@ -279,9 +306,9 @@ export const useCodingWorkspace = ({
     if (isOnline) {
       // Phase 1 + all test cases in one Promise.all — no waiting between them
       const [p1, ...tcResponses] = await Promise.all([
-        apiRunCode(language, currentCode, exampleArgs).catch(e => ({ success: false, error: e.message, logs: '' })),
+        apiRunCode(language, currentCode, exampleArgs, expectedFuncName).catch(e => ({ success: false, error: e.message, logs: '' })),
         ...testcases.map(tc =>
-          apiRunCode(language, currentCode, parseInputValues(tc.input))
+          apiRunCode(language, currentCode, parseInputValues(tc.input), expectedFuncName)
             .catch(e => ({ success: false, error: e.message, logs: '' }))
         )
       ]);
@@ -289,8 +316,8 @@ export const useCodingWorkspace = ({
       tcResults    = tcResponses;
     } else {
       // Offline — all synchronous, instant
-      phase1Result = runOffline(currentCode, exampleArgs);
-      tcResults    = testcases.map(tc => runOffline(currentCode, parseInputValues(tc.input)));
+      phase1Result = runOffline(currentCode, exampleArgs, expectedFuncName);
+      tcResults    = testcases.map(tc => runOffline(currentCode, parseInputValues(tc.input), expectedFuncName));
     }
 
     const elapsed = Date.now() - startTime;
@@ -314,9 +341,16 @@ export const useCodingWorkspace = ({
     const results = testcases.map((tc, i) => {
       const resp        = tcResults[i];
       const expectedStr = String(tc.expected).trim().replace(/["']/g, '');
-      const gotRaw      = resp.success !== false ? resp.result : `[ERROR] ${resp.error}`;
-      const gotStr      = String(gotRaw).trim().replace(/["']/g, '');
-      const passed      = resp.success !== false && expectedStr === gotStr;
+      const gotResultStr = resp.result !== undefined && resp.result !== null ? String(resp.result).trim().replace(/["']/g, '') : '';
+      const gotLogsStr   = resp.logs !== undefined && resp.logs !== null ? String(resp.logs).trim().replace(/["']/g, '') : '';
+      const passedResult = resp.success !== false && expectedStr === gotResultStr;
+      const passedLogs   = resp.success !== false && expectedStr === gotLogsStr;
+      const passed       = passedResult || passedLogs;
+      
+      let gotRaw = resp.success !== false ? (passedLogs && !passedResult ? resp.logs : resp.result) : `[ERROR] ${resp.error}`;
+      if (gotRaw === undefined || gotRaw === null) {
+        gotRaw = resp.logs || '';
+      }
       return { input: tc.input, expected: tc.expected, got: gotRaw, passed };
     });
 
@@ -351,23 +385,108 @@ export const useCodingWorkspace = ({
   }, [activeQuestion, activeQuestionIdx, answersCode, language, currentUser, isOnline, addActivityLog, executionPhase]);
 
 
-  const handleSubmitCoding = useCallback(() => {
+  const handleSubmitCoding = useCallback(async () => {
     if (isSubmitting || !activeQuestions.length) return;
     setIsSubmitting(true);
-    setLogs("Running full test cases suite for submission validation...\n");
     setConsoleTab('logs');
+    setLogs("Running full test suite for submission validation...\n");
+
+    // Run test cases for any question that hasn't been executed yet
+    const offlineRun = (code, args, expName) => {
+      try {
+        const funcMatch = code.match(/function\s+(\w+)/) || code.match(/const\s+(\w+)\s*=\s*\(/) || code.match(/let\s+(\w+)\s*=\s*\(/) || code.match(/var\s+(\w+)\s*=\s*\(/);
+        const funcName  = funcMatch ? funcMatch[1] : null;
+        const executor = new Function('args', `
+          let _logs = [];
+          const console = { log: (...a) => _logs.push(a.map(String).join(' ')), error: (...a) => _logs.push('[ERR] ' + a.join(' ')) };
+          try {
+            ${code}
+            if (${expName ? `typeof ${expName} === 'function'` : 'false'}) {
+              return { success: true, result: ${expName}(...args), logs: _logs };
+            }
+            ${funcName ? `if (typeof ${funcName} === 'function') { return { success: true, result: ${funcName}(...args), logs: _logs }; }` : ''}
+            return { success: true, result: _logs.length > 0 ? _logs.join('\\n') : undefined, logs: _logs };
+          }
+          catch(e) { return { success: false, error: e.message, logs: _logs }; }
+        `);
+        return executor(args);
+      } catch (e) {
+        return { success: false, error: e.message, logs: '' };
+      }
+    };
 
     let totalPassed = 0;
-    activeQuestions.forEach((q, idx) => {
+    for (let idx = 0; idx < activeQuestions.length; idx++) {
       if (testStatus[idx]?.hasRun) {
         totalPassed += testStatus[idx].passed;
       } else {
-        // If not run, run check
+        const q = activeQuestions[idx];
+        const expectedFuncName = (() => {
+          const template = q.templates?.[language] || '';
+          if (template) {
+            if (language === 'javascript') {
+              const m = template.match(/function\s+(\w+)/) || template.match(/const\s+(\w+)\s*=\s*\(/) || template.match(/let\s+(\w+)\s*=\s*\(/) || template.match(/var\s+(\w+)\s*=\s*\(/);
+              return m ? m[1] : null;
+            }
+            if (language === 'python') {
+              const m = template.match(/def\s+(\w+)/);
+              return m ? m[1] : null;
+            }
+          } else {
+            const name = q.title?.toLowerCase().replace(/[^a-z0-9]/g, '_') || 'solve';
+            if (language === 'python') return name;
+            if (language === 'javascript') return name.replace(/_([a-z])/g, (g) => g[1].toUpperCase());
+          }
+          return null;
+        })();
+
+        // Execute actual test cases instead of keyword checking
         const userCode = answersCode[idx] || '';
-        const verifyCheck = q.verifyKeyword(userCode.toLowerCase());
-        totalPassed += verifyCheck ? 3 : 1;
+        const testcases = generateCases(q);
+
+        let results;
+        if (isOnline) {
+          const responses = await Promise.all(
+            testcases.map(tc =>
+              apiRunCode(language, userCode, parseInputValues(tc.input), expectedFuncName)
+                .catch(e => ({ success: false, error: e.message, logs: '' }))
+            )
+          );
+          results = testcases.map((tc, i) => {
+            const resp = responses[i];
+            const expectedStr = String(tc.expected).trim().replace(/["']/g, '');
+            const gotResultStr = resp.result !== undefined && resp.result !== null ? String(resp.result).trim().replace(/["']/g, '') : '';
+            const gotLogsStr   = resp.logs !== undefined && resp.logs !== null ? String(resp.logs).trim().replace(/["']/g, '') : '';
+            return resp.success !== false && (expectedStr === gotResultStr || expectedStr === gotLogsStr);
+          });
+        } else {
+          results = testcases.map(tc => {
+            const resp = offlineRun(userCode, parseInputValues(tc.input), expectedFuncName);
+            const expectedStr = String(tc.expected).trim().replace(/["']/g, '');
+            const gotResultStr = resp.result !== undefined && resp.result !== null ? String(resp.result).trim().replace(/["']/g, '') : '';
+            const gotLogsStr   = resp.logs !== undefined && resp.logs !== null ? String(resp.logs).trim().replace(/["']/g, '') : '';
+            return resp.success !== false && (expectedStr === gotResultStr || expectedStr === gotLogsStr);
+          });
+        }
+
+        const passedCount = results.filter(Boolean).length;
+        totalPassed += passedCount;
+
+        // Update test status so the UI reflects the actual results
+        setTestStatus(prev => ({
+          ...prev,
+          [idx]: {
+            hasRun: true,
+            passed: passedCount,
+            testCases: testcases.map((tc, i) => ({
+              ...tc,
+              got: '(evaluated at submission)',
+              passed: results[i]
+            }))
+          }
+        }));
       }
-    });
+    }
 
     const totalCases = activeQuestions.length * 3;
     const score = Math.round((totalPassed / totalCases) * 100);
@@ -387,7 +506,7 @@ export const useCodingWorkspace = ({
       onExitWorkspace();
       setIsSubmitting(false);
     }, 2000);
-  }, [isSubmitting, activeQuestions, testStatus, answersCode, language, updateCodingScore, saveAssessmentResult, selectedSubSubModule, selectedSubModule, onExitWorkspace]);
+  }, [isSubmitting, activeQuestions, testStatus, answersCode, language, isOnline, updateCodingScore, saveAssessmentResult, selectedSubSubModule, selectedSubModule, onExitWorkspace]);
 
   return {
     activeQuestionIdx,
@@ -406,6 +525,8 @@ export const useCodingWorkspace = ({
     activeStatus,
     activeQuestions,
     handleRunCode,
-    handleSubmitCoding
+    handleSubmitCoding,
+    rulesAccepted,
+    setRulesAccepted
   };
 };

@@ -22,6 +22,7 @@ const Aptitude = lazy(() => import('./pages/Aptitude'));
 const CodingMCQ = lazy(() => import('./pages/CodingMCQ'));
 const DatabaseSQL = lazy(() => import('./pages/DatabaseSQL'));
 const ComputerFundamentals = lazy(() => import('./pages/ComputerFundamentals'));
+const Messages = lazy(() => import('./pages/Messages'));
 
 const MainAppContent = () => {
   const { currentUser } = useContext(AuthContext);
@@ -70,10 +71,12 @@ const MainAppContent = () => {
         return <Leaderboard setCurrentPage={setCurrentPage} />;
       case 'certificate':
         return <Certificate />;
+      case 'messages':
+        return <Messages setCurrentPage={setCurrentPage} />;
       
       // Staff Pages
       case 'staff':
-        return <StaffPortal />;
+        return <StaffPortal setCurrentPage={setCurrentPage} />;
       
       // HOD Pages
       case 'hod-dashboard':

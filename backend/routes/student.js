@@ -404,7 +404,7 @@ const hasPythonInPath = () => {
 };
 
 router.post('/run-code', async (req, res) => {
-  const { language, code, inputArgs } = req.body;
+  const { language, code, inputArgs, expectedFuncName } = req.body;
   
   if (!code) {
     return res.status(400).json({ success: false, message: "No code provided for execution." });
@@ -429,11 +429,21 @@ router.post('/run-code', async (req, res) => {
       ${code}
       
       const runSelf = () => {
+        ${expectedFuncName ? `
+        if (typeof ${expectedFuncName} === 'function') {
+          return ${expectedFuncName}(...inputArgs);
+        }
+        ` : ''}
+        ${funcName ? `
         const targetFunc = typeof ${funcName} !== 'undefined' ? ${funcName} : null;
         if (targetFunc && typeof targetFunc === 'function') {
           return targetFunc(...inputArgs);
         }
-        throw new Error("Could not find a valid Javascript function named '${funcName || 'solve'}' to execute.");
+        ` : ''}
+        if (consoleLogs.length > 0) {
+          return consoleLogs.join('\\n');
+        }
+        return undefined;
       };
       
       runSelf();
@@ -546,11 +556,21 @@ router.post('/run-code', async (req, res) => {
         ${pyToJsTranspile(code)}
         
         const runSelf = () => {
+          ${expectedFuncName ? `
+          if (typeof ${expectedFuncName} === 'function') {
+            return ${expectedFuncName}(...inputArgs);
+          }
+          ` : ''}
+          ${pyFuncName ? `
           const targetFunc = typeof ${pyFuncName} !== 'undefined' ? ${pyFuncName} : null;
           if (targetFunc && typeof targetFunc === 'function') {
             return targetFunc(...inputArgs);
           }
-          throw new Error("Could not find a valid Python function named '${pyFuncName || 'solve'}' to execute.");
+          ` : ''}
+          if (consoleLogs.length > 0) {
+            return consoleLogs.join('\\n');
+          }
+          return undefined;
         };
         
         runSelf();
@@ -599,16 +619,20 @@ try:
     
     args = json.loads(sys.argv[1])
     funcs = [name for name, val in list(globals().items()) if callable(val) and not name.startswith('__') and name not in ['sys', 'json', 'io']]
-    if not funcs:
-        raise Exception("No python function declared in code workspace.")
     
-    func_name = funcs[0]
-    res_val = globals()[func_name](*args)
+    res_val = None
+    expected = "${expectedFuncName || ''}"
+    if expected and expected in globals() and callable(globals()[expected]):
+        res_val = globals()[expected](*args)
+    elif funcs:
+        func_name = funcs[0]
+        res_val = globals()[func_name](*args)
     
     sys.stdout = sys.__stdout__
+    output = stdout_capture.getvalue().strip()
     print(json.dumps({
         "success": True,
-        "result": res_val,
+        "result": res_val if res_val is not None else (output if output else None),
         "logs": stdout_capture.getvalue()
     }))
 except Exception as e:
@@ -681,6 +705,23 @@ except Exception as e:
   }
 
   res.status(400).json({ success: false, message: `Unsupported programming language: ${language}` });
+});
+
+// ── POST /api/student/say-hello ──────────────────────────────
+router.post('/say-hello', async (req, res) => {
+  const { studentId, studentName, message } = req.body;
+  try {
+    const { Notification } = require('../models/Metric');
+    await Notification.create({
+      userId: 'USR200',
+      title: `Message from ${studentName}`,
+      message: message || 'Hello Mentor!',
+      isRead: false
+    });
+    res.json({ success: true, message: 'Message successfully sent to your mentor!' });
+  } catch (error) {
+    res.status(500).json({ success: false, message: 'Failed to send message: ' + error.message });
+  }
 });
 
 module.exports = router;

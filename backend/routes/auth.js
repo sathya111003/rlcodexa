@@ -76,6 +76,20 @@ router.post('/login', async (req, res) => {
       return res.status(400).json({ success: false, message: `Access denied. Invalid credentials for role ${role.toUpperCase()}.` });
     }
 
+    // 1 year expiration check and auto-deletion
+    const oneYearAgo = new Date();
+    oneYearAgo.setFullYear(oneYearAgo.getFullYear() - 1);
+    if (user.createdAt && new Date(user.createdAt) < oneYearAgo) {
+      const userId = user.userId;
+      await User.destroy({ where: { userId } });
+      await StudentProfile.destroy({ where: { userId } });
+      await TrainerProfile.destroy({ where: { userId } });
+      await HodProfile.destroy({ where: { userId } });
+      await AdminProfile.destroy({ where: { userId } });
+      logger.warn('LOGIN_FAILED', { email: emailLower, role, reason: 'account_expired_deleted' });
+      return res.status(400).json({ success: false, message: "Account has expired (1 year limit reached) and has been deleted." });
+    }
+
     if (user.password !== password) {
       logger.warn('LOGIN_FAILED', { email: emailLower, role, reason: 'wrong_password' });
       return res.status(400).json({ success: false, message: "Incorrect password." });
@@ -193,6 +207,27 @@ router.post('/register-direct', async (req, res) => {
   } catch (error) {
     logger.error('DIRECT_REGISTER_ERROR', { body: { ...req.body, password: undefined }, error: error.message });
     res.status(500).json({ success: false, message: "Server error during direct registration." });
+  }
+});
+
+// ── POST /api/auth/forgot-password ───────────────────────────
+router.post('/forgot-password', async (req, res) => {
+  const { email, role, newPassword } = req.body;
+  try {
+    if (!email || !role || !newPassword) {
+      return res.status(400).json({ success: false, message: "Please fill in all details." });
+    }
+    const emailLower = email.trim().toLowerCase();
+    const user = await User.findOne({ where: { email: emailLower, role } });
+    if (!user) {
+      return res.status(404).json({ success: false, message: "User not found with this email and role." });
+    }
+    await user.update({ password: newPassword });
+    await ActivityLog.create({ userId: user.userId, role: user.role, action: 'PASSWORD_RESET', details: `Password reset successfully.` });
+    return res.json({ success: true, message: "Password reset successful! You can now login with your new password." });
+  } catch (error) {
+    logger.error('FORGOT_PASSWORD_ERROR', { email, role, error: error.message });
+    return res.status(500).json({ success: false, message: "Server error during password reset." });
   }
 });
 

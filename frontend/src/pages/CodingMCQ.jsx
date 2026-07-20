@@ -7,9 +7,11 @@ import ModuleSelection from '../components/quiz/ModuleSelection';
 import SubModuleSelection from '../components/quiz/SubModuleSelection';
 import GroupSelection from '../components/quiz/GroupSelection';
 import QuestionView from '../components/quiz/QuestionView';
+import TestRules from '../components/TestRules';
 
 const CodingMCQ = ({ setCurrentPage }) => {
   const { addActivityLog } = useContext(DataContext);
+  const [rulesAccepted, setRulesAccepted] = React.useState(false);
 
   const {
     selectedModule, setSelectedModule,
@@ -89,8 +91,26 @@ const CodingMCQ = ({ setCurrentPage }) => {
     );
   }
 
+  // Reset rules accepted state when selection changes or test is submitted
+  React.useEffect(() => {
+    if (!selectedSubModule || (selectedSubModule.groups && !selectedGroup) || submitted) {
+      setRulesAccepted(false);
+    }
+  }, [selectedSubModule, selectedGroup, submitted]);
+
   const currentQuestion = activeQuestions[currentIdx];
   const progressPct = ((currentIdx + 1) / activeQuestions.length) * 100;
+
+  if (!rulesAccepted && !submitted) {
+    return (
+      <TestRules
+        title={`${selectedSubModule?.title || 'Coding MCQ'} Test`}
+        duration="15 Mins"
+        questionsCount={activeQuestions.length}
+        onAccept={() => setRulesAccepted(true)}
+      />
+    );
+  }
 
   return (
     <QuestionView

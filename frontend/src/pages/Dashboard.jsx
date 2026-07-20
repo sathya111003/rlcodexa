@@ -22,14 +22,16 @@ const Dashboard = ({ setCurrentPage }) => {
 
   return (
     <div>
-      <div className="page-header" style={S.pageHeader}>
-        <div>
-          <h1 className="page-title">Assessment <span>Dashboard</span></h1>
+      {currentUser.role !== 'student' && (
+        <div className="page-header" style={S.pageHeader}>
+          <div>
+            <h1 className="page-title">Assessment <span>Dashboard</span></h1>
+          </div>
+          <div style={{ fontSize: '14px', color: 'var(--text-muted)' }}>
+            Session Authorized as: <b>{currentUser.name}</b>
+          </div>
         </div>
-        <div style={{ fontSize: '14px', color: 'var(--text-muted)' }}>
-          Session Authorized as: <b>{currentUser.name}</b>
-        </div>
-      </div>
+      )}
       <RoleDashboard
         currentUser={currentUser}
         currentDay={currentDay}

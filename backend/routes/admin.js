@@ -528,10 +528,10 @@ router.put('/staff/:userId', async (req, res) => {
     if (collegeId !== undefined) userUpdates.collegeId = collegeId;
     await user.update(userUpdates);
 
+    let profUpdates = {};
     if (user.role === 'hod') {
       const profile = await HodProfile.findOne({ where: { userId } });
       if (profile) {
-        const profUpdates = {};
         if (department !== undefined) profUpdates.department = department;
         if (departmentId !== undefined) profUpdates.departmentId = departmentId;
         if (college !== undefined) profUpdates.college = college;
@@ -541,7 +541,6 @@ router.put('/staff/:userId', async (req, res) => {
     } else if (user.role === 'trainer') {
       const profile = await TrainerProfile.findOne({ where: { userId } });
       if (profile) {
-        const profUpdates = {};
         if (department !== undefined) profUpdates.department = department;
         if (departmentId !== undefined) profUpdates.departmentId = departmentId;
         if (college !== undefined) profUpdates.college = college;

@@ -1,12 +1,24 @@
 import React from 'react';
 import { Clock, ShieldCheck, ChevronRight, ChevronLeft, Send, Sparkles, AlertTriangle } from 'lucide-react';
 import SecureMonitor from '../components/SecureMonitor';
+import TestRules from '../components/TestRules';
 import useQuiz from './useQuiz';
 import { styles } from './QuizStyle';
 
 const Quiz = ({ setCurrentPage }) => {
   const h = useQuiz({ setCurrentPage });
   if (!h.currentUser || h.currentUser.completedQuiz) return null;
+
+  if (!h.rulesAccepted) {
+    return (
+      <TestRules
+        title="Daily Quiz"
+        duration="10 Mins"
+        questionsCount={h.questions.length || 5}
+        onAccept={() => h.setRulesAccepted(true)}
+      />
+    );
+  }
 
   const currentQuestion = h.questions[h.currentIdx];
   const progressPercentage = ((h.currentIdx + 1) / h.questions.length) * 100;

@@ -7,10 +7,12 @@ import ModuleSelection from '../components/quiz/ModuleSelection';
 import SubModuleSelection from '../components/quiz/SubModuleSelection';
 import GroupSelection from '../components/quiz/GroupSelection';
 import QuestionView from '../components/quiz/QuestionView';
+import TestRules from '../components/TestRules';
 import '../styles/Aptitude.css';
 
 const Aptitude = ({ setCurrentPage }) => {
   const { addActivityLog } = useContext(DataContext);
+  const [rulesAccepted, setRulesAccepted] = React.useState(false);
 
   const {
     selectedModule, setSelectedModule,
@@ -93,9 +95,27 @@ const Aptitude = ({ setCurrentPage }) => {
     );
   }
 
+  // Reset rules accepted state when selection changes or test is submitted
+  React.useEffect(() => {
+    if (!selectedSubModule || (selectedSubModule.groups && !selectedGroup) || submitted) {
+      setRulesAccepted(false);
+    }
+  }, [selectedSubModule, selectedGroup, submitted]);
+
   // Question view
   const currentQuestion = activeQuestions[currentIdx];
   const progressPct = ((currentIdx + 1) / activeQuestions.length) * 100;
+
+  if (!rulesAccepted && !submitted) {
+    return (
+      <TestRules
+        title={`${selectedSubModule?.title || 'Aptitude'} Test`}
+        duration="15 Mins"
+        questionsCount={activeQuestions.length}
+        onAccept={() => setRulesAccepted(true)}
+      />
+    );
+  }
 
   return (
     <QuestionView

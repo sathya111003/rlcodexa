@@ -8,6 +8,7 @@ const useStaffDashboard = () => {
 
   const [hodInfo, setHodInfo] = useState({ hodName: '', hodEmail: '' });
   const [recentSubmissions] = useState([]);
+  const [notifications, setNotifications] = useState([]);
 
   useEffect(() => {
     if (isOnline && currentUser?.collegeId) {
@@ -18,8 +19,19 @@ const useStaffDashboard = () => {
           }
         })
         .catch(() => {});
+
+      const rawUrl = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
+      const apiBase = rawUrl.replace('https://localhost', 'http://localhost');
+      fetch(`${apiBase}/trainer/notifications?userId=${currentUser.userId || 'USR200'}`)
+        .then(res => res.json())
+        .then(data => {
+          if (data?.success) {
+            setNotifications(data.notifications || []);
+          }
+        })
+        .catch(() => {});
     }
-  }, [isOnline, currentUser?.collegeId, currentUser?.departmentId]);
+  }, [isOnline, currentUser?.collegeId, currentUser?.departmentId, currentUser?.userId]);
 
   const registeredStudents = students.filter(s => s.registered);
   const registeredCount = registeredStudents.length;
@@ -47,6 +59,7 @@ const useStaffDashboard = () => {
     metrics: { registeredCount, avgQuiz, avgCoding, activeModules, totalStudents: students.length },
     levelCounts,
     recentSubmissions,
+    notifications,
   };
 };
 

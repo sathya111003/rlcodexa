@@ -4,6 +4,7 @@ import styles from '../styles/WorkspaceStyle';
 import SecureMonitor from '../../../components/SecureMonitor';
 import TestCasesPanel from './TestCasesPanel';
 import Editor from '@monaco-editor/react';
+import TestRules from '../../../components/TestRules';
 import { Play, Send, Clock, ArrowLeft, Terminal, ShieldAlert, Loader2, FlaskConical, ChevronRight, CheckCircle } from 'lucide-react';
 
 const CodingWorkspace = ({
@@ -32,7 +33,9 @@ const CodingWorkspace = ({
     activeStatus,
     activeQuestions,
     handleRunCode,
-    handleSubmitCoding
+    handleSubmitCoding,
+    rulesAccepted,
+    setRulesAccepted
   } = useCodingWorkspace({
     selectedSubSubModule,
     selectedSubModule,
@@ -41,6 +44,17 @@ const CodingWorkspace = ({
     language,
     onExitWorkspace
   });
+
+  if (!rulesAccepted) {
+    return (
+      <TestRules
+        title={`${selectedLanguage?.title || 'Coding'} Workspace`}
+        duration="30 Mins"
+        questionsCount={activeQuestions.length}
+        onAccept={() => setRulesAccepted(true)}
+      />
+    );
+  }
 
   const formatTime = (secs) => {
     const mins = Math.floor(secs / 60);

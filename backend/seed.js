@@ -136,22 +136,22 @@ async function seed() {
     // ── 7. ADMIN / HOD / TRAINER ──────────────────────────────
     console.log('📦 Creating Staff accounts...');
 
-    const adminUser = await User.create({ userId: 'USR100', role: 'admin',
-      name: 'Dr. Alok Sen (Admin)', email: 'admin@codegate.edu',
+    const adminUser = await User.create({ userId: 'USR001', role: 'admin',
+      name: 'Admin', email: 'admin@codegate.edu',
       password: 'admin123', phone: '9876543210', collegeId: college.collegeId, status: 'active' });
     await AdminProfile.create({ adminId: 'ADM001', userId: adminUser.userId,
       permissions: ['manageColleges','manageHods','manageTrainers','manageStudents','manageAssessments',
         'viewAnalytics','manageDepartments','manageBatches','manageSections','manageSemesters','manageModules'] });
 
-    const hodUser = await User.create({ userId: 'USR020', role: 'hod',
-      name: 'Dr. Raman Saxena (HOD)', email: 'hod.cse@codegate.edu',
+    const hodUser = await User.create({ userId: 'USR100', role: 'hod',
+      name: 'HOD CSE', email: 'hod.cse@codegate.edu',
       password: 'hod123', phone: '9876543211', collegeId: college.collegeId, status: 'active' });
     await HodProfile.create({ hodId: 'HOD001', userId: hodUser.userId,
       department: departments[0].departmentName, departmentId: departments[0].departmentId,
       college: college.collegeName, collegeId: college.collegeId });
 
-    const trainerUser = await User.create({ userId: 'USR010', role: 'trainer',
-      name: 'Prof. Tanu Mishra (Trainer)', email: 'staff@codegate.edu',
+    const trainerUser = await User.create({ userId: 'USR200', role: 'trainer',
+      name: 'Staff', email: 'staff@codegate.edu',
       password: 'staff123', phone: '9876543212', collegeId: college.collegeId, status: 'active' });
     await TrainerProfile.create({ trainerId: 'TR001', userId: trainerUser.userId,
       college: college.collegeName, collegeId: college.collegeId,
@@ -163,16 +163,37 @@ async function seed() {
     const defaultBatch    = batches.find(b => b.departmentId === departments[0].departmentId && b.academicYear === '2023-2027');
     const defaultSemester = semesters.find(s => s.batchId === (defaultBatch ? defaultBatch.batchId : '') && s.semesterNumber === 6);
 
+    const firstTenStudents = [
+      { name: "Aarav Sharma", email: "aarav.sharma@codegate.edu" },
+      { name: "Priya Nair", email: "priya.nair@codegate.edu" },
+      { name: "Rohan Gupta", email: "rohan.gupta@codegate.edu" },
+      { name: "Sneha Patel", email: "sneha.patel@codegate.edu" },
+      { name: "Arjun Reddy", email: "arjun.reddy@codegate.edu" },
+      { name: "Kavya Singh", email: "kavya.singh@codegate.edu" },
+      { name: "Vikram update my content Das", email: "vikram.das@codegate.edu" },
+      { name: "Ananya Iyer", email: "ananya.iyer@codegate.edu" },
+      { name: "Karthik Menon", email: "karthik.menon@codegate.edu" },
+      { name: "Divya Joshi", email: "divya.joshi@codegate.edu" }
+    ];
+
     for (let i = 1; i <= 50; i++) {
       const fIdx   = (i - 1) % firstNames.length;
       const lIdx   = (i - 1) % lastNames.length;
       const deptIdx = (i - 1) % DEPARTMENT_NAMES.length;
-      const name   = `${firstNames[fIdx]} ${lastNames[lIdx]}`;
-      const email  = `${firstNames[fIdx].toLowerCase()}.${lastNames[lIdx].toLowerCase()}@codegate.edu`;
-      const userId = `USR${100 + i}`;
+      
+      let name, email;
+      if (i <= 10) {
+        name = firstTenStudents[i - 1].name;
+        email = firstTenStudents[i - 1].email;
+      } else {
+        name = `${firstNames[fIdx]} ${lastNames[lIdx]}`;
+        email = `${firstNames[fIdx].toLowerCase()}.${lastNames[lIdx].toLowerCase()}${i}@codegate.edu`;
+      }
+      
+      const userId = `USR${300 + i}`;
       const stuId  = `STU${i < 10 ? '0' + i : i}`;
 
-      const isRegistered = i > 1 && i <= 10;
+      const isRegistered = i <= 10;
       const deptObj      = departments[deptIdx];
       const studentBatch = batches.find(b => b.departmentId === deptObj.departmentId && b.academicYear === '2023-2027');
       const studentSection = sections.find(s => s.batchId === (studentBatch ? studentBatch.batchId : '') && s.sectionName === (i % 2 === 0 ? 'B' : 'A'));
@@ -274,7 +295,7 @@ async function seed() {
 
     // ── 12. ACTIVITY LOGS & ANALYTICS ────────────────────────
     console.log('📦 Creating activity logs...');
-    await ActivityLog.create({ userId: 'USR100', role: 'admin', action: 'DATABASE_INITIALIZATION',
+    await ActivityLog.create({ userId: 'USR001', role: 'admin', action: 'DATABASE_INITIALIZATION',
       details: 'MySQL database seeded successfully with all colleges, departments, batches, users, assessments and questions.' });
     await Analytics.create({ totalStudents: 50, totalTrainers: 1, totalAssessments: 2, completedAssessments: 2, generatedAt: new Date() });
 
