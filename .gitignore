@@ -23,4 +23,6 @@ Thumbs.db
 
 # Coverage
 coverage/
-frontend/nul
+
+# Database
+database.sqlite
