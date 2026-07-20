@@ -1,3 +1,13 @@
+process.env.NODE_ENV = process.env.NODE_ENV || 'production';
+
+// Suppress mysql2 "Ignoring invalid configuration option" warning
+// caused by Sequelize 6.x injecting mssql-style 'options' into dialectOptions
+const _emitWarning = process.emitWarning;
+process.emitWarning = function (warning, type, code) {
+  if (typeof warning === 'string' && warning.includes('Ignoring invalid configuration option')) return;
+  return _emitWarning.call(this, warning, type, code);
+};
+
 const express    = require('express');
 const cors       = require('cors');
 const dotenv     = require('dotenv');
