@@ -1,4 +1,4 @@
-export const APP_NAME = 'CodeGate LMS';
+export const APP_NAME = 'rlcodex LMS';
 export const APP_VERSION = '2.0.0';
 
 export const POLLING_INTERVAL = 15000;

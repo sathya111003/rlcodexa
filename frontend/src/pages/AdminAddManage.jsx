@@ -2,11 +2,14 @@ import React, { Suspense, lazy } from 'react';
 import {
   Building2, Plus, ChevronDown, ChevronRight, Edit3, Trash2, X,
   Users, GraduationCap, ClipboardList, Cpu, Loader2, Eye, EyeOff, Upload,
+  Database, BookOpenCheck,
 } from 'lucide-react';
 import useAdminAddManage from './useAdminAddManage';
 import S from './AdminAddManageStyle';
 
 const AdminBulkUpload = lazy(() => import('../components/BulkUpload'));
+const AdminQuestionBank = lazy(() => import('../components/questionBank/AdminQuestionBank'));
+const AdminAssignModules = lazy(() => import('../components/assignModules/AdminAssignModules'));
 
 const keyframesStyle = `
   @keyframes addSpin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
@@ -17,6 +20,7 @@ const keyframesStyle = `
 const SECTION_ICONS = {
   colleges: Building2, departments: Building2, staff: Users,
   students: GraduationCap, assessments: ClipboardList,
+  questions: Database, assign: BookOpenCheck,
 };
 
 const SectionHeader = ({ label, count, icon: Icon, isOpen, onToggle }) => (
@@ -556,6 +560,36 @@ const AdminAddManage = () => {
     </div>
   );
 
+  // ── Question Bank Section ─────────────────────────────────────
+  const renderQuestions = () => (
+    <div style={S.sectionCard}>
+      <SectionHeader label="QUESTION BANK (Quiz & Coding)" count={''} icon={Database}
+        isOpen={h.expanded.questions} onToggle={() => h.toggleSection('questions')} />
+      {h.expanded.questions && (
+        <div style={S.sectionBody}>
+          <Suspense fallback={<div style={{ padding: '40px', textAlign: 'center', color: 'var(--text-muted)' }}>Loading Question Bank...</div>}>
+            <AdminQuestionBank />
+          </Suspense>
+        </div>
+      )}
+    </div>
+  );
+
+  // ── Module & Trainer Assignment Section ───────────────────────
+  const renderAssign = () => (
+    <div style={S.sectionCard}>
+      <SectionHeader label="ASSIGN MODULES & TRAINERS" count={''} icon={BookOpenCheck}
+        isOpen={h.expanded.assign} onToggle={() => h.toggleSection('assign')} />
+      {h.expanded.assign && (
+        <div style={S.sectionBody}>
+          <Suspense fallback={<div style={{ padding: '40px', textAlign: 'center', color: 'var(--text-muted)' }}>Loading Assignments...</div>}>
+            <AdminAssignModules />
+          </Suspense>
+        </div>
+      )}
+    </div>
+  );
+
   const renderLoader = () => (
     <div style={S.pageLoader}>
       <div style={S.spinner} />
@@ -595,6 +629,8 @@ const AdminAddManage = () => {
           {renderStaff()}
           {renderStudents()}
           {renderAssessments()}
+          {renderQuestions()}
+          {renderAssign()}
           {renderBulkUpload()}
         </>
       )}

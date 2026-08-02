@@ -38,7 +38,7 @@ const useAdminAddManage = () => {
   const [editingAss, setEditingAss] = useState(null);
 
   // ── Section Expand ───────────────────────────────────────────
-  const [expanded, setExpanded] = useState({ colleges: true, departments: true, staff: true, students: true, assessments: true, bulk: true });
+  const [expanded, setExpanded] = useState({ colleges: true, departments: true, staff: true, students: true, assessments: true, bulk: true, questions: true, assign: true });
 
   // ── Student Filter ───────────────────────────────────────────
   const [studentFilter, setStudentFilter] = useState('all');

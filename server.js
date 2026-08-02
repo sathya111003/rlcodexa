@@ -33,7 +33,7 @@ app.use('/api/student',  studentRoutes);
 app.use('/api/messages', messageRoutes);
 
 // ── Root ──────────────────────────────────────────────────────
-app.get('/', (req, res) => res.json({ success: true, message: 'CodeGate LMS API' }));
+app.get('/', (req, res) => res.json({ success: true, message: 'rlcodex LMS API' }));
 
 // ── Health check ──────────────────────────────────────────────
 app.get('/api/health', async (req, res) => {

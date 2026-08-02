@@ -2,6 +2,7 @@ import React from 'react';
 import { ChevronLeft, ChevronRight, Send, BookOpen, ArrowLeft } from 'lucide-react';
 import QuizOptionCard from './QuizOptionCard';
 import SubmittedResult from './SubmittedResult';
+import AnswerReview from './AnswerReview';
 
 const QuestionView = React.memo(({
   selectedModule,
@@ -27,15 +28,31 @@ const QuestionView = React.memo(({
     ? `${selectedModule.title} / ${selectedSubModule.title} / ${selectedGroup.title}`
     : `${selectedModule.title} / ${selectedSubModule.title}`;
 
+  let correctCount = 0;
+  activeQuestions.forEach((q, idx) => {
+    if (selectedAnswers[`${completionId}-${idx}`] === q.answer) correctCount++;
+  });
+  const wrongCount = activeQuestions.length - correctCount;
+
   if (submitted) {
     return (
-      <SubmittedResult
-        score={score}
-        headerTitle={headerTitle}
-        onBack={onBack}
-        onBackToTopics={onBackToTopics}
-        isGroup={!!selectedGroup}
-      />
+      <div>
+        <SubmittedResult
+          score={score}
+          headerTitle={headerTitle}
+          onBack={onBack}
+          onBackToTopics={onBackToTopics}
+          isGroup={!!selectedGroup}
+          correctCount={correctCount}
+          wrongCount={wrongCount}
+          totalQuestions={activeQuestions.length}
+        />
+        <AnswerReview
+          activeQuestions={activeQuestions}
+          selectedAnswers={selectedAnswers}
+          completionId={completionId}
+        />
+      </div>
     );
   }
 

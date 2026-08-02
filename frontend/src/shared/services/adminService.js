@@ -79,6 +79,26 @@ export const createAssessment = (data) => post('/trainer/assessments', data);
 export const updateAssessment = (id, data) => put(`/trainer/assessments/${id}`, data);
 export const deleteAssessment = (id) => remove(`/trainer/assessments/${id}`);
 
+// ── Question Bank ─────────────────────────────────────────────
+export const fetchQuizQuestions = (assessmentId) =>
+  get('/admin/questions/quiz', assessmentId ? { assessmentId } : undefined);
+export const fetchCodingQuestions = (assessmentId) =>
+  get('/admin/questions/coding', assessmentId ? { assessmentId } : undefined);
+export const fetchQuestionSources = () => get('/admin/questions/sources');
+export const createQuizQuestion = (data) => post('/admin/questions/quiz', data);
+export const createCodingQuestion = (data) => post('/admin/questions/coding', data);
+export const updateQuizQuestion = (id, data) => put(`/admin/questions/quiz/${id}`, data);
+export const deleteQuizQuestion = (id) => remove(`/admin/questions/quiz/${id}`);
+export const updateCodingQuestion = (id, data) => put(`/admin/questions/coding/${id}`, data);
+export const deleteCodingQuestion = (id) => remove(`/admin/questions/coding/${id}`);
+
+// ── Module Assignment ─────────────────────────────────────────
+export const assignModules = (data) => post('/admin/modules/assign', data);
+export const fetchModuleAssignments = () => get('/admin/modules/assignments');
+export const fetchStudentsForAssignment = (departmentId) =>
+  get('/admin/students/unassigned', departmentId ? { departmentId } : undefined);
+export const assignTrainerToStudents = (data) => post('/admin/students/assign-trainer', data);
+
 // ── System ────────────────────────────────────────────────────
 export const fetchSyslogs = () => get('/admin/syslogs');
 export const fetchAnalytics = () => get('/admin/analytics');

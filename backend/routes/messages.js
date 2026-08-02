@@ -8,6 +8,15 @@ const { StudentProfile, TrainerProfile } = require('../models/Profile');
 
 const generateId = () => 'MSG' + Math.floor(1000 + Math.random() * 9000);
 
+const createNotification = async (userId, title, message) => {
+  try {
+    const { Notification } = require('../models/Metric');
+    await Notification.create({ userId, title, message: (message || '').slice(0, 200), isRead: false });
+  } catch (error) {
+    logger.error('MESSAGE_NOTIFICATION_ERROR', { error: error.message });
+  }
+};
+
 // ── POST /api/messages/send ────────────────────────────────────
 router.post('/send', async (req, res) => {
   const { senderId, senderName, senderRole, receiverId, receiverName, receiverRole, subject, message } = req.body;
@@ -22,11 +31,47 @@ router.post('/send', async (req, res) => {
       subject: subject || '', message
     });
 
+    await createNotification(
+      receiverId,
+      subject ? `New message: ${subject}` : `New message from ${senderName}`,
+      message
+    );
+
     logger.info('MESSAGE_SENT', { messageId, from: senderId, to: receiverId });
     return res.json({ success: true, message: 'Message sent successfully.', data: msg });
   } catch (error) {
     logger.error('MESSAGE_SEND_ERROR', { error: error.message });
     return res.status(500).json({ success: false, message: 'Server error sending message.' });
+  }
+});
+
+// ── POST /api/messages/alert ───────────────────────────────────
+// Trainer/admin broadcasts an alert to a set of students (by userId).
+router.post('/alert', async (req, res) => {
+  const { senderId, senderName, senderRole, subject, message, studentIds } = req.body;
+  try {
+    if (!senderId || !senderName || !message || !Array.isArray(studentIds) || studentIds.length === 0)
+      return res.status(400).json({ success: false, message: 'Alert details and student recipients are required.' });
+
+    const recipients = [];
+    for (const uid of studentIds) {
+      const user = await User.findOne({ where: { userId: uid } });
+      const name = user ? user.name : uid;
+      await Message.create({
+        messageId: generateId(),
+        senderId, senderName, senderRole,
+        receiverId: uid, receiverName: name, receiverRole: 'student',
+        subject: subject || 'Alert', message
+      });
+      await createNotification(uid, subject || 'New alert', message);
+      recipients.push(uid);
+    }
+
+    logger.info('MESSAGE_ALERT_SENT', { from: senderId, count: recipients.length });
+    return res.json({ success: true, message: `Alert sent to ${recipients.length} student(s).`, recipients });
+  } catch (error) {
+    logger.error('MESSAGE_ALERT_ERROR', { error: error.message });
+    return res.status(500).json({ success: false, message: 'Error sending alert.' });
   }
 });
 

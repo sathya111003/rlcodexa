@@ -1,15 +1,56 @@
-import React, { useState, memo } from 'react';
+import React, { useState, useEffect, useCallback, useContext, memo } from 'react';
 import {
   Menu, Search, Flame, Award, Bell, Clock,
   Check, Calendar, Lock, ArrowRight, ChevronRight,
-  MessageSquare, User, Trophy, BookOpen, GraduationCap
+  MessageSquare, User, Trophy, BookOpen, GraduationCap, CheckCheck
 } from 'lucide-react';
+import { AuthContext } from '../context/AuthContext';
+import { fetchNotifications, markAllNotificationsRead } from '../shared/services/notificationService';
 
 const DashboardStudent = memo(({ currentUser, setCurrentPage }) => {
+  const { isOnline } = useContext(AuthContext);
   const [activeTab, setActiveTab] = useState('assignment');
   const [batchSchedule, setBatchSchedule] = useState("MWF Evening 9:00 PM (IST)");
   const [batchName, setBatchName] = useState("Academy Jul26 Beginner");
   const [mentorName, setMentorName] = useState("Jitender Gangwar");
+  const [notifications, setNotifications] = useState([]);
+  const [bellOpen, setBellOpen] = useState(false);
+  const [bellLoading, setBellLoading] = useState(false);
+
+  const userId = currentUser.userId || currentUser.id;
+
+  const loadNotifications = useCallback(async () => {
+    if (!userId) return;
+    setBellLoading(true);
+    try {
+      const res = await fetchNotifications(userId, 50);
+      if (res?.success) {
+        const list = Array.isArray(res.notifications) ? res.notifications : [];
+        setNotifications(list);
+      }
+    } catch { /* silent */ }
+    setBellLoading(false);
+  }, [userId]);
+
+  useEffect(() => {
+    if (isOnline) loadNotifications();
+    else setNotifications([]);
+  }, [isOnline, loadNotifications]);
+
+  const unreadCount = notifications.filter(n => !n.isRead).length;
+
+  const handleBellClick = () => {
+    setBellOpen(prev => !prev);
+    if (!bellOpen && notifications.length === 0) loadNotifications();
+  };
+
+  const handleMarkAllRead = async () => {
+    if (!userId) return;
+    try {
+      await markAllNotificationsRead(userId);
+      setNotifications(prev => prev.map(n => ({ ...n, isRead: true })));
+    } catch { /* silent */ }
+  };
 
   const handleToggleSidebar = () => {
     window.dispatchEvent(new Event('toggle-sidebar'));
@@ -125,9 +166,39 @@ const DashboardStudent = memo(({ currentUser, setCurrentPage }) => {
           <div style={styles.statItem} title="Trophy Rank">
             <Trophy size={18} color="#ef4444" />
           </div>
-          <div style={styles.notificationBell}>
+          <div style={styles.notificationBell} onClick={handleBellClick} title="Notifications">
             <Bell size={18} color="#64748b" />
-            <span style={styles.bellBadge}>2</span>
+            {unreadCount > 0 && <span style={styles.bellBadge}>{unreadCount > 99 ? '99+' : unreadCount}</span>}
+            {bellOpen && (
+              <div style={styles.bellDropdown}>
+                <div style={styles.bellHeader}>
+                  <span style={{ fontWeight: 'bold', fontSize: '12px' }}>Notifications</span>
+                  {unreadCount > 0 && (
+                    <button style={styles.markAllBtn} onClick={handleMarkAllRead}>
+                      <CheckCheck size={12} style={{ marginRight: '4px' }} /> Mark all read
+                    </button>
+                  )}
+                </div>
+                <div style={styles.bellList}>
+                  {bellLoading && <div style={styles.bellEmpty}>Loading...</div>}
+                  {!bellLoading && notifications.length === 0 && (
+                    <div style={styles.bellEmpty}>No notifications yet.</div>
+                  )}
+                  {!bellLoading && notifications.map(n => (
+                    <div key={n.id} style={{ ...styles.bellItem, ...(n.isRead ? styles.bellItemRead : {}) }}>
+                      <div style={styles.bellDot(n.isRead)} />
+                      <div style={{ minWidth: 0 }}>
+                        <div style={styles.bellTitle}>{n.title}</div>
+                        {n.message && <div style={styles.bellMsg}>{n.message}</div>}
+                        <div style={styles.bellTime}>
+                          {new Date(n.createdAt).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
           <button style={styles.askSupportBtn} onClick={handleAskSupport}>
             <MessageSquare size={14} style={{ marginRight: '6px' }} /> Ask Support
@@ -499,6 +570,91 @@ const styles = {
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center'
+  },
+  bellDropdown: {
+    position: 'absolute',
+    top: '28px',
+    right: '0',
+    width: '320px',
+    maxWidth: '80vw',
+    background: '#0b1220',
+    border: '1px solid rgba(148,163,184,0.25)',
+    borderRadius: '10px',
+    boxShadow: '0 12px 32px rgba(0,0,0,0.5)',
+    zIndex: 100,
+    overflow: 'hidden'
+  },
+  bellHeader: {
+    display: 'flex',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    padding: '10px 12px',
+    borderBottom: '1px solid rgba(148,163,184,0.15)',
+    color: '#fff'
+  },
+  markAllBtn: {
+    display: 'flex',
+    alignItems: 'center',
+    background: 'none',
+    border: 'none',
+    color: '#38bdf8',
+    fontSize: '11px',
+    cursor: 'pointer',
+    padding: '2px 0'
+  },
+  bellList: {
+    maxHeight: '300px',
+    overflowY: 'auto'
+  },
+  bellItem: {
+    display: 'flex',
+    gap: '8px',
+    padding: '10px 12px',
+    borderBottom: '1px solid rgba(148,163,184,0.08)',
+    alignItems: 'flex-start',
+    background: 'rgba(56,189,248,0.05)'
+  },
+  bellItemRead: {
+    background: 'transparent',
+    opacity: '0.75'
+  },
+  bellDot(isRead) {
+    return {
+      width: '7px',
+      height: '7px',
+      borderRadius: '50%',
+      flexShrink: 0,
+      marginTop: '5px',
+      background: isRead ? 'transparent' : '#38bdf8',
+      border: isRead ? '1px solid #475569' : 'none'
+    };
+  },
+  bellTitle: {
+    color: '#fff',
+    fontSize: '12px',
+    fontWeight: '600',
+    lineHeight: '1.3'
+  },
+  bellMsg: {
+    color: '#94a3b8',
+    fontSize: '11px',
+    marginTop: '2px',
+    overflow: 'hidden',
+    textOverflow: 'ellipsis',
+    display: '-webkit-box',
+    WebkitLineClamp: '2',
+    WebkitBoxOrient: 'vertical'
+  },
+  bellTime: {
+    color: '#64748b',
+    fontSize: '10px',
+    marginTop: '4px'
+  },
+  bellEmpty: {
+    padding: '20px',
+    textAlign: 'center',
+    color: '#64748b',
+    fontSize: '12px'
   },
   askSupportBtn: {
     display: 'flex',

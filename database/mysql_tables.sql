@@ -1,5 +1,5 @@
 -- ============================================================
--- CodeGate LMS - MySQL Table Creation Queries
+-- rlcodex LMS - MySQL Table Creation Queries
 -- Replaces localStorage with database storage
 -- ============================================================
 

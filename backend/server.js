@@ -34,6 +34,7 @@ const hodRoutes      = require('./routes/hod');
 const trainerRoutes  = require('./routes/trainer');
 const studentRoutes  = require('./routes/student');
 const messageRoutes  = require('./routes/messages');
+const notificationRoutes = require('./routes/notifications');
 
 app.use('/api/auth',     authRoutes);
 app.use('/api/admin',    adminRoutes);
@@ -41,12 +42,13 @@ app.use('/api/hod',      hodRoutes);
 app.use('/api/trainer',  trainerRoutes);
 app.use('/api/student',  studentRoutes);
 app.use('/api/messages', messageRoutes);
+app.use('/api/notifications', notificationRoutes);
 
 // ── Root ──────────────────────────────────────────────────────
-app.get('/', (req, res) => res.json({ success: true, message: 'CodeGate LMS API' }));
+app.get('/', (req, res) => res.json({ success: true, message: 'rlcodex LMS API' }));
 
 // ── API root (prevents "Cannot GET /api" from hosting health checks) ──
-app.get('/api', (req, res) => res.json({ success: true, message: 'CodeGate LMS API', version: '2.0.0', status: 'online' }));
+app.get('/api', (req, res) => res.json({ success: true, message: 'rlcodex LMS API', version: '2.0.0', status: 'online' }));
 
 // ── Health check ──────────────────────────────────────────────
 app.get('/api/health', async (req, res) => {

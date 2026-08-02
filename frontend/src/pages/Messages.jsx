@@ -1,6 +1,7 @@
 import React, { memo, useState, useRef, useEffect, useCallback } from 'react';
-import { MessageSquare, Search, Send, ArrowLeft } from 'lucide-react';
+import { MessageSquare, Search, Send, ArrowLeft, Megaphone, X } from 'lucide-react';
 import useMessages from './useMessages';
+import { sendAlert } from '../shared/services/messageService';
 import S from './MessagesStyle';
 
 const formatTime = (dateStr) => {
@@ -75,6 +76,42 @@ const Messages = memo(() => {
 
   const isTrainer = h.role === 'staff' || h.role === 'trainer';
 
+  const [alertOpen, setAlertOpen] = useState(false);
+  const [alertSubject, setAlertSubject] = useState('');
+  const [alertMessage, setAlertMessage] = useState('');
+  const [alertSending, setAlertSending] = useState(false);
+
+  const handleSendAlert = useCallback(async () => {
+    if (!alertMessage.trim()) return;
+    const studentIds = h.contacts.map(c => c.userId).filter(Boolean);
+    if (studentIds.length === 0) {
+      alert('No students available to broadcast to.');
+      return;
+    }
+    setAlertSending(true);
+    try {
+      const res = await sendAlert({
+        senderId: h.currentUser?.userId,
+        senderName: h.currentUser?.name || 'Trainer',
+        senderRole: 'trainer',
+        subject: alertSubject || 'Alert',
+        message: alertMessage.trim(),
+        studentIds,
+      });
+      if (res?.success) {
+        alert(`Alert sent to ${studentIds.length} student(s).`);
+        setAlertOpen(false);
+        setAlertSubject('');
+        setAlertMessage('');
+      } else {
+        alert(res?.message || 'Failed to send alert.');
+      }
+    } catch {
+      alert('Failed to send alert.');
+    }
+    setAlertSending(false);
+  }, [alertMessage, alertSubject, h]);
+
   const allItems = isTrainer ? h.contacts : [...h.contacts, ...h.threads.filter(t => !h.contacts.find(c => c.userId === t.peerId))];
 
   return (
@@ -88,7 +125,52 @@ const Messages = memo(() => {
             Messages <span style={{ color: 'var(--primary-blue)' }}>&</span> Communication
           </h1>
         </div>
+        {isTrainer && (
+          <button style={S.alertBtn} onClick={() => setAlertOpen(true)}>
+            <Megaphone size={14} style={{ marginRight: '6px' }} /> Broadcast Alert
+          </button>
+        )}
       </div>
+
+      {alertOpen && (
+        <div style={S.modalOverlay} onClick={() => !alertSending && setAlertOpen(false)}>
+          <div style={S.modal} onClick={(e) => e.stopPropagation()}>
+            <div style={S.modalHeader}>
+              <span style={{ fontWeight: 'bold', fontSize: '13px' }}>
+                <Megaphone size={13} style={{ marginRight: '6px', color: '#f97316' }} />
+                Broadcast Alert to {h.contacts.length} Student(s)
+              </span>
+              <button style={S.modalClose} onClick={() => setAlertOpen(false)} disabled={alertSending}>
+                <X size={16} />
+              </button>
+            </div>
+            <div style={S.modalBody}>
+              <input
+                style={S.modalInput}
+                placeholder="Subject (defaults to Alert)"
+                value={alertSubject}
+                onChange={(e) => setAlertSubject(e.target.value)}
+                disabled={alertSending}
+              />
+              <textarea
+                style={{ ...S.modalInput, minHeight: '100px', resize: 'vertical' }}
+                placeholder="Type your alert message to all assigned students..."
+                value={alertMessage}
+                onChange={(e) => setAlertMessage(e.target.value)}
+                disabled={alertSending}
+              />
+              <button
+                style={S.alertSendBtn(!alertMessage.trim() || alertSending)}
+                onClick={handleSendAlert}
+                disabled={!alertMessage.trim() || alertSending}
+              >
+                <Send size={13} style={{ marginRight: '6px' }} />
+                {alertSending ? 'Sending...' : `Send Alert (${h.contacts.length})`}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       <div style={S.page}>
         {/* Thread/Contact sidebar */}

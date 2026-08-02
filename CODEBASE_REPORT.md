@@ -1,4 +1,4 @@
-# CodeGate LMS — Complete Codebase Analysis Report
+# rlcodex LMS — Complete Codebase Analysis Report
 
 > Generated: 2026-07-03 | Backend: Express + MySQL/Sequelize
 

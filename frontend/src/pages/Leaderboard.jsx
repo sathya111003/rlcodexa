@@ -31,7 +31,7 @@ const Leaderboard = () => {
       </div>
 
       <p style={{ color: 'var(--text-muted)', fontSize: '14px', marginBottom: '24px' }}>
-        Overall rankings of all registered students whitelisted on CodeGate. Standings are recalculated in real time based on cumulative practice and exam points.
+        Overall rankings of all registered students whitelisted on rlcodex. Standings are recalculated in real time based on cumulative practice and exam points.
       </p>
 
       {/* Leaderboard Table Container */}

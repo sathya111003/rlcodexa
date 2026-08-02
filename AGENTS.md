@@ -1,4 +1,4 @@
-# CodeGate LMS — Agent Instructions
+# rlcodex LMS — Agent Instructions
 
 ## Monorepo Layout
 

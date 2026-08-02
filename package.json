@@ -1,7 +1,7 @@
 {
-  "name": "codegate-backend",
+  "name": "rlcodex-backend",
   "version": "2.0.0",
-  "description": "Express + MySQL Backend for CodeGate assessment platform",
+  "description": "Express + MySQL Backend for rlcodex assessment platform",
   "main": "server.js",
   "type": "commonjs",
   "scripts": {

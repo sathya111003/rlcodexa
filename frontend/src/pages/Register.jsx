@@ -57,14 +57,14 @@ const Register = ({ setCurrentPage }) => {
           )}
         </div>
 
-        <div style={styles.footerText}>CodeGate Assessment Systems © 2026. All rights reserved.</div>
+        <div style={styles.footerText}>rlcodex Assessment Systems © 2026. All rights reserved.</div>
       </div>
 
       <div className="auth-panel">
         <div style={styles.formPanel}>
           <div className="cyber-badge" style={{ marginBottom: '15px' }}>Registration Gate</div>
           <h2 style={styles.formTitle}>Verify Identity</h2>
-          <p style={styles.formSub}>Enter your student credentials to register into the CodeGate cohort.</p>
+          <p style={styles.formSub}>Enter your student credentials to register into the rlcodex cohort.</p>
 
           <div style={styles.tabRow}>
             <button type="button" onClick={() => { h.setRegType('whitelist'); h.setError(''); h.setSuccess(''); }} style={styles.tabBtn(h.regType === 'whitelist')}>

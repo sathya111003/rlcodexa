@@ -36,6 +36,13 @@ const ComputerFundamentals = ({ setCurrentPage }) => {
     handleBackToSubModules,
   } = useAssessment({ setCurrentPage, addActivityLog, moduleType: 'computer-fundamentals' });
 
+  // Reset rules accepted state when selection changes or test is submitted
+  React.useEffect(() => {
+    if (!selectedSubModule || (selectedSubModule.groups && !selectedGroup) || submitted) {
+      setRulesAccepted(false);
+    }
+  }, [selectedSubModule, selectedGroup, submitted]);
+
   if (!selectedModule) {
     return (
       <div>
@@ -90,13 +97,6 @@ const ComputerFundamentals = ({ setCurrentPage }) => {
       />
     );
   }
-
-  // Reset rules accepted state when selection changes or test is submitted
-  React.useEffect(() => {
-    if (!selectedSubModule || (selectedSubModule.groups && !selectedGroup) || submitted) {
-      setRulesAccepted(false);
-    }
-  }, [selectedSubModule, selectedGroup, submitted]);
 
   const currentQuestion = activeQuestions[currentIdx];
   const progressPct = ((currentIdx + 1) / activeQuestions.length) * 100;

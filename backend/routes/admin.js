@@ -400,6 +400,88 @@ router.delete('/modules/:moduleId', async (req, res) => {
   }
 });
 
+// ── MODULE ASSIGNMENT (admin) ─────────────────────────────────
+router.post('/modules/assign', async (req, res) => {
+  const { moduleId, studentIds, batchId, assignedBy } = req.body;
+  try {
+    if (!moduleId) return res.status(400).json({ success: false, message: "Module ID is required." });
+    let targetStudentIds = studentIds || [];
+    if (batchId && (!studentIds || studentIds.length === 0)) {
+      const profiles = await StudentProfile.findAll({ where: { batchId } });
+      targetStudentIds = profiles.map(p => p.studentId);
+    }
+    if (targetStudentIds.length === 0)
+      return res.status(400).json({ success: false, message: "No students to assign." });
+
+    let assignedCount = 0;
+    for (let sid of targetStudentIds) {
+      try {
+        await StudentModule.create({ studentId: sid, moduleId, assignedBy: assignedBy || '', status: 'assigned' });
+        assignedCount++;
+      } catch (e) { if (!e.message.includes('Validation error')) logger.error(e); }
+    }
+    logger.info('ADMIN_MODULE_ASSIGNED', { moduleId, assignedCount, assignedBy });
+    res.json({ success: true, message: `Module assigned to ${assignedCount} students.`, assignedCount });
+  } catch (err) {
+    logger.error('ADMIN_MODULE_ASSIGN_FAILED', { body: req.body, error: err.message });
+    res.status(500).json({ success: false, message: "Error assigning module." });
+  }
+});
+
+router.get('/modules/assignments', async (req, res) => {
+  try {
+    const where       = req.query.moduleId ? { moduleId: req.query.moduleId } : {};
+    const assignments = await StudentModule.findAll({ where, order: [['assignedAt','DESC']] });
+    const enriched    = [];
+    for (let a of assignments) {
+      const profile = await StudentProfile.findOne({ where: { studentId: a.studentId } });
+      const user    = profile ? await User.findOne({ where: { userId: profile.userId } }) : null;
+      const mod     = await Module.findOne({ where: { moduleId: a.moduleId } });
+      enriched.push({ ...a.toJSON(), studentName: user ? user.name : 'Unknown',
+        department: profile ? profile.department : 'Unknown', moduleName: mod ? mod.moduleName : 'Unknown' });
+    }
+    res.json(enriched);
+  } catch (err) {
+    logger.error('ADMIN_MODULE_ASSIGNMENTS_FETCH_FAILED', { error: err.message });
+    res.status(500).json({ success: false, message: "Error fetching module assignments." });
+  }
+});
+
+// ── TRAINER ASSIGNMENT ────────────────────────────────────────
+router.get('/students/unassigned', async (req, res) => {
+  try {
+    const { departmentId } = req.query;
+    const where = departmentId ? { departmentId } : {};
+    const profiles = await StudentProfile.findAll({ where });
+    const list = [];
+    for (let p of profiles) {
+      const user = await User.findOne({ where: { userId: p.userId } });
+      if (user && user.status === 'active' && user.password !== 'waiting_registration') {
+        list.push({ studentId: p.studentId, name: user.name, email: user.email,
+          department: p.department, college: p.college, trainerId: p.trainerId || '' });
+      }
+    }
+    res.json(list);
+  } catch (err) {
+    logger.error('ADMIN_UNASSIGNED_STUDENTS_FAILED', { error: err.message });
+    res.status(500).json({ success: false, message: "Error fetching students." });
+  }
+});
+
+router.post('/students/assign-trainer', async (req, res) => {
+  const { studentIds, trainerId } = req.body;
+  try {
+    if (!trainerId || !Array.isArray(studentIds) || studentIds.length === 0)
+      return res.status(400).json({ success: false, message: "Trainer and at least one student are required." });
+    await StudentProfile.update({ trainerId }, { where: { studentId: { [Op.in]: studentIds } } });
+    logger.info('ADMIN_TRAINER_ASSIGNED', { trainerId, count: studentIds.length });
+    res.json({ success: true, message: `Trainer assigned to ${studentIds.length} students.` });
+  } catch (err) {
+    logger.error('ADMIN_TRAINER_ASSIGN_FAILED', { body: req.body, error: err.message });
+    res.status(500).json({ success: false, message: "Error assigning trainer." });
+  }
+});
+
 // ── STAFF ─────────────────────────────────────────────────────
 router.get('/staff', async (req, res) => {
   try {
@@ -874,6 +956,155 @@ router.post('/reset', async (req, res) => {
   } catch (err) {
     logger.error('DATABASE_RESET_ERROR', { error: err.message });
     res.status(500).json({ success: false, message: "Server error during reset." });
+  }
+});
+
+// ── QUESTION MANAGEMENT ──────────────────────────────────────
+router.get('/questions/quiz', async (req, res) => {
+  const { assessmentId } = req.query;
+  try {
+    const where = assessmentId ? { assessmentId } : {};
+    const questions = await QuizQuestion.findAll({ where, order: [['assessmentId','ASC'], ['questionNo','ASC']] });
+    logger.debug('QUIZ_QUESTIONS_FETCHED', { count: questions.length, assessmentId: assessmentId || 'all' });
+    res.json(questions);
+  } catch (err) {
+    logger.error('QUIZ_QUESTIONS_FETCH_FAILED', { error: err.message });
+    res.status(500).json({ success: false, message: "Error fetching quiz questions." });
+  }
+});
+
+router.get('/questions/coding', async (req, res) => {
+  const { assessmentId } = req.query;
+  try {
+    const where = assessmentId ? { assessmentId } : {};
+    const questions = await CodingQuestion.findAll({ where, order: [['assessmentId','ASC'], ['title','ASC']] });
+    logger.debug('CODING_QUESTIONS_FETCHED', { count: questions.length, assessmentId: assessmentId || 'all' });
+    res.json(questions);
+  } catch (err) {
+    logger.error('CODING_QUESTIONS_FETCH_FAILED', { error: err.message });
+    res.status(500).json({ success: false, message: "Error fetching coding questions." });
+  }
+});
+
+router.get('/questions/sources', async (req, res) => {
+  try {
+    const quizRows = await QuizQuestion.findAll({ attributes: ['assessmentId'] });
+    const codingRows = await CodingQuestion.findAll({ attributes: ['assessmentId'] });
+    const quizSources = [...new Set(quizRows.map(r => r.assessmentId).filter(Boolean))];
+    const codingSources = [...new Set(codingRows.map(r => r.assessmentId).filter(Boolean))];
+    res.json({ quizSources, codingSources });
+  } catch (err) {
+    logger.error('QUESTION_SOURCES_FETCH_FAILED', { error: err.message });
+    res.status(500).json({ success: false, message: "Error fetching question sources." });
+  }
+});
+
+router.post('/questions/quiz', async (req, res) => {
+  const { assessmentId, questionNo, question, options, answer, module, moduleId, marks } = req.body;
+  try {
+    if (!assessmentId || !question) return res.status(400).json({ success: false, message: "assessmentId and question are required." });
+    if (!Array.isArray(options) || options.length < 2) return res.status(400).json({ success: false, message: "At least 2 options are required." });
+    let currentCount = questionNo;
+    if (!currentCount) currentCount = await QuizQuestion.count({ where: { assessmentId } }) + 1;
+    const quizQ = await QuizQuestion.create({ assessmentId, questionNo: currentCount, question,
+      options, answer: answer !== undefined ? String(answer) : options[0], module: module || "Module 1", moduleId: moduleId || "", marks: marks || 1 });
+    logger.info('QUIZ_QUESTION_CREATED', { id: quizQ.id, assessmentId, questionNo: currentCount });
+    res.json({ success: true, question: quizQ });
+  } catch (err) {
+    logger.error('QUIZ_QUESTION_CREATE_FAILED', { body: req.body, error: err.message });
+    res.status(500).json({ success: false, message: "Error creating quiz question." });
+  }
+});
+
+router.post('/questions/coding', async (req, res) => {
+  const { assessmentId, title, description, difficulty, language, testCases, module, moduleId, marks } = req.body;
+  try {
+    if (!title) return res.status(400).json({ success: false, message: "Title is required." });
+    const codingQuestionId = 'CQ' + Math.floor(100 + Math.random() * 900);
+    const codingQ = await CodingQuestion.create({ codingQuestionId, assessmentId: assessmentId || "",
+      title, description: description || "", difficulty: difficulty || "Easy",
+      language: Array.isArray(language) ? language : [language || "JavaScript"],
+      testCases: Array.isArray(testCases) ? testCases : [],
+      module: module || "Module 1", moduleId: moduleId || "", marks: marks || 10 });
+    logger.info('CODING_QUESTION_CREATED', { codingQuestionId, assessmentId });
+    res.json({ success: true, question: codingQ });
+  } catch (err) {
+    logger.error('CODING_QUESTION_CREATE_FAILED', { body: req.body, error: err.message });
+    res.status(500).json({ success: false, message: "Error creating coding question." });
+  }
+});
+
+router.put('/questions/quiz/:id', async (req, res) => {
+  const { id } = req.params;
+  const { questionNo, question, options, answer, module, moduleId, marks } = req.body;
+  try {
+    const quizQ = await QuizQuestion.findByPk(id);
+    if (!quizQ) return res.status(404).json({ success: false, message: "Quiz question not found." });
+    const updates = {};
+    if (questionNo !== undefined) updates.questionNo = questionNo;
+    if (question !== undefined) updates.question = question;
+    if (options !== undefined) updates.options = options;
+    if (answer !== undefined) updates.answer = String(answer);
+    if (module !== undefined) updates.module = module;
+    if (moduleId !== undefined) updates.moduleId = moduleId;
+    if (marks !== undefined) updates.marks = marks;
+    await quizQ.update(updates);
+    logger.info('QUIZ_QUESTION_UPDATED', { id, changes: updates });
+    res.json({ success: true, question: quizQ });
+  } catch (err) {
+    logger.error('QUIZ_QUESTION_UPDATE_FAILED', { id, body: req.body, error: err.message });
+    res.status(500).json({ success: false, message: "Error updating quiz question." });
+  }
+});
+
+router.delete('/questions/quiz/:id', async (req, res) => {
+  const { id } = req.params;
+  try {
+    const deleted = await QuizQuestion.destroy({ where: { id } });
+    if (!deleted) return res.status(404).json({ success: false, message: "Quiz question not found." });
+    logger.info('QUIZ_QUESTION_DELETED', { id });
+    res.json({ success: true, message: "Quiz question deleted." });
+  } catch (err) {
+    logger.error('QUIZ_QUESTION_DELETE_FAILED', { id, error: err.message });
+    res.status(500).json({ success: false, message: "Error deleting quiz question." });
+  }
+});
+
+router.put('/questions/coding/:codingQuestionId', async (req, res) => {
+  const { codingQuestionId } = req.params;
+  const { title, description, difficulty, language, testCases, module, moduleId, marks, assessmentId } = req.body;
+  try {
+    const codingQ = await CodingQuestion.findByPk(codingQuestionId);
+    if (!codingQ) return res.status(404).json({ success: false, message: "Coding question not found." });
+    const updates = {};
+    if (assessmentId !== undefined) updates.assessmentId = assessmentId;
+    if (title !== undefined) updates.title = title;
+    if (description !== undefined) updates.description = description;
+    if (difficulty !== undefined) updates.difficulty = difficulty;
+    if (language !== undefined) updates.language = Array.isArray(language) ? language : [language];
+    if (testCases !== undefined) updates.testCases = Array.isArray(testCases) ? testCases : [];
+    if (module !== undefined) updates.module = module;
+    if (moduleId !== undefined) updates.moduleId = moduleId;
+    if (marks !== undefined) updates.marks = marks;
+    await codingQ.update(updates);
+    logger.info('CODING_QUESTION_UPDATED', { codingQuestionId, changes: updates });
+    res.json({ success: true, question: codingQ });
+  } catch (err) {
+    logger.error('CODING_QUESTION_UPDATE_FAILED', { codingQuestionId, body: req.body, error: err.message });
+    res.status(500).json({ success: false, message: "Error updating coding question." });
+  }
+});
+
+router.delete('/questions/coding/:codingQuestionId', async (req, res) => {
+  const { codingQuestionId } = req.params;
+  try {
+    const deleted = await CodingQuestion.destroy({ where: { codingQuestionId } });
+    if (!deleted) return res.status(404).json({ success: false, message: "Coding question not found." });
+    logger.info('CODING_QUESTION_DELETED', { codingQuestionId });
+    res.json({ success: true, message: "Coding question deleted." });
+  } catch (err) {
+    logger.error('CODING_QUESTION_DELETE_FAILED', { codingQuestionId, error: err.message });
+    res.status(500).json({ success: false, message: "Error deleting coding question." });
   }
 });
 

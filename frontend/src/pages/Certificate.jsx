@@ -107,7 +107,7 @@ const Certificate = () => {
             Certificate of Accomplishment
           </h2>
           <div style={{ fontSize: '11px', color: 'var(--text-muted)', letterSpacing: '1px', textTransform: 'uppercase', marginBottom: '30px' }}>
-            CodeGate Assessment Systems Whitelist Registry
+            rlcodex Assessment Systems Whitelist Registry
           </div>
 
           <p style={{ color: 'var(--text-muted)', fontSize: '15px', italic: 'true', marginBottom: '20px' }}>

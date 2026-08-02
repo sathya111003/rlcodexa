@@ -37,6 +37,13 @@ const Aptitude = ({ setCurrentPage }) => {
     handleBackToSubModules,
   } = useAssessment({ setCurrentPage, addActivityLog });
 
+  // Reset rules accepted state when selection changes or test is submitted
+  React.useEffect(() => {
+    if (!selectedSubModule || (selectedSubModule.groups && !selectedGroup) || submitted) {
+      setRulesAccepted(false);
+    }
+  }, [selectedSubModule, selectedGroup, submitted]);
+
   // Module selection view
   if (!selectedModule) {
     return (
@@ -94,13 +101,6 @@ const Aptitude = ({ setCurrentPage }) => {
       />
     );
   }
-
-  // Reset rules accepted state when selection changes or test is submitted
-  React.useEffect(() => {
-    if (!selectedSubModule || (selectedSubModule.groups && !selectedGroup) || submitted) {
-      setRulesAccepted(false);
-    }
-  }, [selectedSubModule, selectedGroup, submitted]);
 
   // Question view
   const currentQuestion = activeQuestions[currentIdx];

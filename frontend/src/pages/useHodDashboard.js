@@ -24,7 +24,7 @@ const useHodDashboard = () => {
     return {
       name: currentUser.name,
       email: currentUser.email,
-      college: currentUser.college || 'CodeGate Institute',
+      college: currentUser.college || 'rlcodex Institute',
       department: selectedDept || currentUser.department || 'N/A',
       role: 'Head of Department',
     };

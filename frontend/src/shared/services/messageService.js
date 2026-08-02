@@ -8,3 +8,4 @@ export const markThreadRead = (userId, peerId) => put('/messages/read-thread', {
 export const fetchUnreadCount = (userId) => get('/messages/unread-count', { userId });
 export const fetchTrainerStudents = (trainerId) => get('/messages/trainer-students', { trainerId });
 export const fetchStudentTrainer = (studentId) => get('/messages/student-trainer', { studentId });
+export const sendAlert = (data) => post('/messages/alert', data);
