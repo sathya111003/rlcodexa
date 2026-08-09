@@ -2,6 +2,37 @@ import { useState, useEffect, useContext, useMemo, useCallback } from 'react';
 import { AuthContext, DataContext } from '../../../context';
 import { runCode as apiRunCode } from '../../../services/studentService';
 
+// ── Output comparison helpers ─────────────────────────────────
+const strVal = (v) => {
+  if (v === undefined || v === null) return '';
+  if (typeof v === 'object') return JSON.stringify(v);
+  return String(v);
+};
+
+const stripQuotes = (s) => String(s).replace(/["']/g, '');
+
+const arrTokens = (s) => String(s).replace(/[[\]{}()"']/g, '').split(/[,\s]+/).filter(Boolean).join('|');
+
+const valuesEqual = (a, b) => {
+  const sa = String(a == null ? '' : a).trim();
+  const sb = String(b == null ? '' : b).trim();
+  if (sa === sb) return true;
+  const na = Number(sa), nb = Number(sb);
+  if (sa !== '' && sb !== '' && !Number.isNaN(na) && !Number.isNaN(nb) && na === nb) return true;
+  const arrLike = sa.startsWith('[') || sa.startsWith('{');
+  if (arrLike && (sb.startsWith('[') || sb.startsWith('{')) && arrTokens(sa) === arrTokens(sb)) return true;
+  return stripQuotes(sa) === stripQuotes(sb);
+};
+
+const compareOutputs = (expected, gotResult, gotLogs, lang) => {
+  const exp = String(expected == null ? '' : expected);
+  if (lang === 'sql') {
+    const hay = `${strVal(gotResult)}\n${strVal(gotLogs)}`.toLowerCase();
+    return exp.length > 0 && hay.includes(exp.toLowerCase());
+  }
+  return valuesEqual(exp, strVal(gotResult)) || valuesEqual(exp, strVal(gotLogs));
+};
+
 // Dynamic test cases generator for questions
 const generateCases = (q) => {
   // Prefer inline testCases from arena data
@@ -139,6 +170,53 @@ const parseInputValues = (inputStr) => {
   });
 };
 
+const parseInputMap = (inputStr) => {
+  if (!inputStr) return {};
+  const map = {};
+  const parts = [];
+  let current = '';
+  let inBracket = 0;
+  let inString = false;
+  let quoteChar = '';
+  
+  for (let i = 0; i < inputStr.length; i++) {
+    const char = inputStr[i];
+    if ((char === '"' || char === "'") && (i === 0 || inputStr[i-1] !== '\\')) {
+      if (!inString) {
+        inString = true;
+        quoteChar = char;
+      } else if (char === quoteChar) {
+        inString = false;
+      }
+    }
+    if (!inString) {
+      if (char === '[' || char === '{' || char === '(') inBracket++;
+      if (char === ']' || char === '}' || char === ')') inBracket--;
+    }
+    if (char === ',' && inBracket === 0 && !inString) {
+      parts.push(current);
+      current = '';
+    } else {
+      current += char;
+    }
+  }
+  if (current) parts.push(current);
+  
+  parts.forEach(part => {
+    const eqIdx = part.indexOf('=');
+    if (eqIdx !== -1) {
+      const varName = part.substring(0, eqIdx).trim();
+      const valStr = part.substring(eqIdx + 1).trim();
+      try {
+        map[varName] = new Function(`return (${valStr})`)();
+      } catch {
+        map[varName] = valStr;
+      }
+    }
+  });
+  return map;
+};
+
 export const useCodingWorkspace = ({
   selectedSubSubModule,
   selectedSubModule,
@@ -268,6 +346,10 @@ export const useCodingWorkspace = ({
           const m = template.match(/def\s+(\w+)/);
           return m ? m[1] : null;
         }
+        if (language === 'java') {
+          const m = template.match(/(?:static\s+)?[\w<>[\].,]+\s+(\w+)\s*\(/);
+          return m ? m[1] : null;
+        }
       } else {
         const name = activeQuestion.title?.toLowerCase().replace(/[^a-z0-9]/g, '_') || 'solve';
         if (language === 'python') return name;
@@ -277,14 +359,18 @@ export const useCodingWorkspace = ({
     })();
 
     // ── Helper: run one case offline (JS only) ──────────────────────────
-    const runOffline = (code, args, expName) => {
+    const runOffline = (code, args, expName, inputStr) => {
       try {
+        const varsObj = parseInputMap(inputStr);
+        const varsJs = Object.entries(varsObj).map(([k, v]) => `let ${k} = ${JSON.stringify(v)};`).join('\n');
+        
         const funcMatch = code.match(/function\s+(\w+)/) || code.match(/const\s+(\w+)\s*=\s*\(/) || code.match(/let\s+(\w+)\s*=\s*\(/) || code.match(/var\s+(\w+)\s*=\s*\(/);
         const funcName  = funcMatch ? funcMatch[1] : null;
         const executor = new Function('args', `
           let _logs = [];
           const console = { log: (...a) => _logs.push(a.map(String).join(' ')), error: (...a) => _logs.push('[ERR] ' + a.join(' ')) };
           try {
+            ${varsJs}
             ${code}
             if (${expName ? `typeof ${expName} === 'function'` : 'false'}) {
               return { success: true, result: ${expName}(...args), logs: _logs };
@@ -306,9 +392,9 @@ export const useCodingWorkspace = ({
     if (isOnline) {
       // Phase 1 + all test cases in one Promise.all — no waiting between them
       const [p1, ...tcResponses] = await Promise.all([
-        apiRunCode(language, currentCode, exampleArgs, expectedFuncName).catch(e => ({ success: false, error: e.message, logs: '' })),
+        apiRunCode(language, currentCode, exampleArgs, expectedFuncName, exampleInput).catch(e => ({ success: false, error: e.message, logs: '' })),
         ...testcases.map(tc =>
-          apiRunCode(language, currentCode, parseInputValues(tc.input), expectedFuncName)
+          apiRunCode(language, currentCode, parseInputValues(tc.input), expectedFuncName, tc.input)
             .catch(e => ({ success: false, error: e.message, logs: '' }))
         )
       ]);
@@ -316,8 +402,8 @@ export const useCodingWorkspace = ({
       tcResults    = tcResponses;
     } else {
       // Offline — all synchronous, instant
-      phase1Result = runOffline(currentCode, exampleArgs, expectedFuncName);
-      tcResults    = testcases.map(tc => runOffline(currentCode, parseInputValues(tc.input), expectedFuncName));
+      phase1Result = runOffline(currentCode, exampleArgs, expectedFuncName, exampleInput);
+      tcResults    = testcases.map(tc => runOffline(currentCode, parseInputValues(tc.input), expectedFuncName, tc.input));
     }
 
     const elapsed = Date.now() - startTime;
@@ -339,15 +425,13 @@ export const useCodingWorkspace = ({
 
     // ── Build test case results ─────────────────────────────────────────
     const results = testcases.map((tc, i) => {
-      const resp        = tcResults[i];
-      const expectedStr = String(tc.expected).trim().replace(/["']/g, '');
-      const gotResultStr = resp.result !== undefined && resp.result !== null ? String(resp.result).trim().replace(/["']/g, '') : '';
-      const gotLogsStr   = resp.logs !== undefined && resp.logs !== null ? String(resp.logs).trim().replace(/["']/g, '') : '';
-      const passedResult = resp.success !== false && expectedStr === gotResultStr;
-      const passedLogs   = resp.success !== false && expectedStr === gotLogsStr;
-      const passed       = passedResult || passedLogs;
-      
-      let gotRaw = resp.success !== false ? (passedLogs && !passedResult ? resp.logs : resp.result) : `[ERROR] ${resp.error}`;
+      const resp         = tcResults[i];
+      const expectedStr  = strVal(tc.expected);
+      const gotResultStr = strVal(resp.result);
+      const gotLogsStr   = strVal(resp.logs);
+      const passed       = resp.success !== false && compareOutputs(expectedStr, gotResultStr, gotLogsStr, language);
+
+      let gotRaw = resp.success !== false ? (gotResultStr !== '' ? resp.result : resp.logs) : `[ERROR] ${resp.error}`;
       if (gotRaw === undefined || gotRaw === null) {
         gotRaw = resp.logs || '';
       }
@@ -432,6 +516,10 @@ export const useCodingWorkspace = ({
               const m = template.match(/def\s+(\w+)/);
               return m ? m[1] : null;
             }
+            if (language === 'java') {
+              const m = template.match(/(?:static\s+)?[\w<>[\].,]+\s+(\w+)\s*\(/);
+              return m ? m[1] : null;
+            }
           } else {
             const name = q.title?.toLowerCase().replace(/[^a-z0-9]/g, '_') || 'solve';
             if (language === 'python') return name;
@@ -454,18 +542,12 @@ export const useCodingWorkspace = ({
           );
           results = testcases.map((tc, i) => {
             const resp = responses[i];
-            const expectedStr = String(tc.expected).trim().replace(/["']/g, '');
-            const gotResultStr = resp.result !== undefined && resp.result !== null ? String(resp.result).trim().replace(/["']/g, '') : '';
-            const gotLogsStr   = resp.logs !== undefined && resp.logs !== null ? String(resp.logs).trim().replace(/["']/g, '') : '';
-            return resp.success !== false && (expectedStr === gotResultStr || expectedStr === gotLogsStr);
+            return resp.success !== false && compareOutputs(strVal(tc.expected), strVal(resp.result), strVal(resp.logs), language);
           });
         } else {
           results = testcases.map(tc => {
             const resp = offlineRun(userCode, parseInputValues(tc.input), expectedFuncName);
-            const expectedStr = String(tc.expected).trim().replace(/["']/g, '');
-            const gotResultStr = resp.result !== undefined && resp.result !== null ? String(resp.result).trim().replace(/["']/g, '') : '';
-            const gotLogsStr   = resp.logs !== undefined && resp.logs !== null ? String(resp.logs).trim().replace(/["']/g, '') : '';
-            return resp.success !== false && (expectedStr === gotResultStr || expectedStr === gotLogsStr);
+            return resp.success !== false && compareOutputs(strVal(tc.expected), strVal(resp.result), strVal(resp.logs), language);
           });
         }
 
