@@ -1,4 +1,4 @@
-export const API_BASE_URL = import.meta.env.VITE_API_URL || 'https://rlcodexa-assesment.onrender.com/api';
+export const API_BASE_URL = import.meta.env.VITE_API_URL || 'https://rlcodexafinal.onrender.com/api';
 
 export const ENDPOINTS = {
   HEALTH: '/health',

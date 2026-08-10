@@ -1,7 +1,7 @@
 import axios from 'axios';
 import logger from '../../utils/logger';
 
-export const API_BASE_URL = import.meta.env.VITE_API_URL || 'https://rlcodexa-assesment.onrender.com/api';
+export const API_BASE_URL = import.meta.env.VITE_API_URL || 'https://rlcodexafinal.onrender.com/api';
 
 const api = axios.create({
   baseURL: API_BASE_URL,
