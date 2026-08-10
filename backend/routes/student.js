@@ -24,6 +24,41 @@ const calculateLevel = (points) => {
   if (points < 250) return "Expert";
   return "AI Architect";
 };
+const notifyTrainers = async (studentId, title, message) => {
+  try {
+    const { TrainerProfile } = require('../models/Profile');
+    const profile = await StudentProfile.findOne({ where: { studentId } });
+    if (!profile) return;
+
+    let trainerUserIds = [];
+    if (profile.trainerId) {
+      const specificTrainer = await TrainerProfile.findOne({ where: { trainerId: profile.trainerId } });
+      if (specificTrainer) trainerUserIds.push(specificTrainer.userId);
+    }
+    
+    if (trainerUserIds.length === 0) {
+      const deptTrainers = await TrainerProfile.findAll({
+        where: { collegeId: profile.collegeId, departmentId: profile.departmentId }
+      });
+      trainerUserIds = deptTrainers.map(t => t.userId);
+    }
+
+    if (trainerUserIds.length === 0) {
+      trainerUserIds.push('USR200');
+    }
+
+    for (let uId of trainerUserIds) {
+      await Notification.create({
+        userId: uId,
+        title,
+        message,
+        isRead: false
+      });
+    }
+  } catch (err) {
+    logger.error("Error sending notification to trainers:", err);
+  }
+};
 
 // ── LEADERBOARD ───────────────────────────────────────────────
 router.get('/leaderboard', async (req, res) => {
@@ -115,6 +150,7 @@ router.post('/session/start', async (req, res) => {
     const user    = profile ? await User.findOne({ where: { userId: profile.userId } }) : null;
     await ActivityLog.create({ userId: user ? user.userId : studentId, role: 'student',
       action: 'SESSION_START', details: `Started assessment session: ${assessmentId}` });
+    await notifyTrainers(studentId, `Session Started`, `${user ? user.name : studentId} started assessment ${assessmentId}`);
 
     res.json({ success: true, session });
   } catch (error) {
@@ -237,6 +273,7 @@ router.post('/submissions/quiz', async (req, res) => {
       const user = await User.findOne({ where: { userId: profile.userId } });
       await ActivityLog.create({ userId: user ? user.userId : studentId, role: 'student',
         action: 'QUIZ_SUBMIT', details: `Quiz completed. Scored: ${score}%` });
+      await notifyTrainers(studentId, `Quiz Submitted`, `${user ? user.name : studentId} completed quiz ${assessmentId} with score ${score}%`);
     }
 
     res.json({ success: true, submission: sub, points: profile ? profile.points : 0, level: profile ? profile.level : "Beginner" });
@@ -299,6 +336,7 @@ router.post('/submissions/coding', async (req, res) => {
       const user = await User.findOne({ where: { userId: profile.userId } });
       await ActivityLog.create({ userId: user ? user.userId : studentId, role: 'student',
         action: 'CODING_SUBMIT', details: `Coding sandbox submitted. Test cases passed: ${passedTestCases}/${totalTestCases}` });
+      await notifyTrainers(studentId, `Coding Sandbox Submitted`, `${user ? user.name : studentId} submitted coding sandbox ${codingQuestionId}. Passed ${passedTestCases}/${totalTestCases} cases.`);
     }
 
     res.json({ success: true, submission: sub, points: profile ? profile.points : 0,
@@ -335,6 +373,7 @@ router.post('/infractions', async (req, res) => {
     const user    = profile ? await User.findOne({ where: { userId: profile.userId } }) : null;
     await ActivityLog.create({ userId: user ? user.userId : studentId, role: 'student',
       action: 'INFRACTION', details: `Security Violation: ${type} - ${desc}` });
+    await notifyTrainers(studentId, `Security Violation`, `${user ? user.name : studentId} had a security violation: ${type} - ${desc}`);
 
     res.json({ success: true, violation });
   } catch { res.status(500).json({ success: false, message: "Error logging security violation." }); }
@@ -693,7 +732,9 @@ public class Runner {
         instance = ctor.newInstance();
       }
       Object result = target.invoke(instance, callArgs);
-      System.out.println(toJson(result));
+      if (target.getReturnType() != void.class && target.getReturnType() != Void.class) {
+        System.out.println(toJson(result));
+      }
     } catch (Throwable t) {
       Throwable c = (t instanceof InvocationTargetException) ? ((InvocationTargetException) t).getTargetException() : t;
       System.out.println("__ERROR__: " + (c == null ? t.toString() : c.toString()));

@@ -145,16 +145,26 @@ export const DataProvider = ({ children }) => {
         if (activeUser) {
           let processed = processModuleData(moduleData);
           if (activeUser.role === 'student') {
-            try {
-              const studentId = activeUser.id || activeUser.studentId;
-              const res = await fetch(`${API_BASE_URL}/student/modules?studentId=${studentId}`);
-              if (res.ok) {
-                const assigned = await res.json();
-                const assignedIds = new Set(assigned.map(a => a.moduleId));
-                processed = processed.filter(m => assignedIds.has(m.moduleId || m.id));
+            if (isOnline) {
+              try {
+                const studentId = activeUser.id || activeUser.studentId;
+                const res = await fetch(`${API_BASE_URL}/student/modules?studentId=${studentId}`);
+                if (res.ok) {
+                  const assigned = await res.json();
+                  const assignedIds = new Set(assigned.map(a => a.moduleId));
+                  processed = processed.map(m => ({
+                    ...m,
+                    isLocked: !assignedIds.has(m.moduleId || m.id)
+                  }));
+                } else {
+                  processed = processed.map(m => ({ ...m, isLocked: true }));
+                }
+              } catch (e) {
+                console.warn("Error filtering student modules online:", e);
+                processed = processed.map(m => ({ ...m, isLocked: true }));
               }
-            } catch (e) {
-              console.warn("Error filtering student modules online:", e);
+            } else {
+              processed = processed.map(m => ({ ...m, isLocked: false }));
             }
           }
           setModules(processed);

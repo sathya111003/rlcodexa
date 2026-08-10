@@ -27,6 +27,8 @@ const StudentProfile = sequelize.define('StudentProfile', {
   level:                { type: DataTypes.STRING(30),  defaultValue: 'Beginner' },
   points:               { type: DataTypes.INTEGER,     defaultValue: 0 },
   completedAssessments: { type: DataTypes.INTEGER,     defaultValue: 0 },
+  streakCount:          { type: DataTypes.INTEGER,     defaultValue: 1 },
+  lastLoginDate:        { type: DataTypes.STRING(20),  defaultValue: '' },
   completedModules: {
     type: DataTypes.TEXT,
     defaultValue: '{}',

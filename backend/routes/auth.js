@@ -122,11 +122,25 @@ router.post('/login', async (req, res) => {
 
       if (!todayLogin) {
         rewardAdded = true;
-        profile.points += 20;
+        const todayStr = new Date().toISOString().split('T')[0];
+        const yesterdayDate = new Date(Date.now() - 86400000);
+        const yesterdayStr = yesterdayDate.toISOString().split('T')[0];
+
+        let streakBonus = 0;
+        if (profile.lastLoginDate === yesterdayStr) {
+          profile.streakCount = (profile.streakCount || 0) + 1;
+          streakBonus = profile.streakCount * 5;
+        } else if (profile.lastLoginDate !== todayStr) {
+          profile.streakCount = 1;
+        }
+        
+        profile.lastLoginDate = todayStr;
+        const totalPointsEarned = 20 + streakBonus;
+        profile.points += totalPointsEarned;
         profile.level   = calculateLevel(profile.points);
         await profile.save();
-        await LoginHistory.create({ userId: user.userId, pointsAwarded: 20 });
-        await ActivityLog.create({ userId: user.userId, role: 'student', action: 'LOGIN', details: 'Logged in successfully. Earned +20 login points.' });
+        await LoginHistory.create({ userId: user.userId, pointsAwarded: totalPointsEarned });
+        await ActivityLog.create({ userId: user.userId, role: 'student', action: 'LOGIN', details: `Logged in successfully. Earned +${totalPointsEarned} points (Streak: ${profile.streakCount}).` });
       } else {
         await ActivityLog.create({ userId: user.userId, role: 'student', action: 'LOGIN', details: 'Logged in successfully.' });
       }
@@ -134,7 +148,7 @@ router.post('/login', async (req, res) => {
       payload = { ...payload, id: profile.studentId, studentId: profile.studentId, registerNo: profile.registerNo,
         department: profile.department, year: profile.year, semester: profile.semester, college: profile.college,
         points: profile.points, level: profile.level, completedAssessments: profile.completedAssessments,
-        completedModules: profile.completedModules };
+        completedModules: profile.completedModules, streakCount: profile.streakCount, lastLoginDate: profile.lastLoginDate };
     } else if (role === 'trainer') {
       const profile = await TrainerProfile.findOne({ where: { userId: user.userId } });
       if (profile) {
